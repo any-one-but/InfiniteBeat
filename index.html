@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Songsmith</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<style>
+  :root {
+    /* default theme — overridden per song */
+    --bg: #14121f;
+    --bg-glow: #221d38;
+    --surface: #1d1930;
+    --primary: #c9a0dc;
+    --accent: #e8c9a0;
+    --text: #d8d2ea;
+    --text-dim: #756d96;
+    --display-font: Georgia, "Times New Roman", serif;
+    --body-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --display-style: italic;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(ellipse at 50% -10%, var(--bg-glow) 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: var(--body-font);
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 2rem 1.25rem 3rem;
+    transition: background 0.8s ease, color 0.8s ease;
+  }
+  .app-header { text-align: center; margin-bottom: 1.5rem; width: 100%; max-width: 660px; }
+  .app-name {
+    font-size: 0.7rem; letter-spacing: 0.32em; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 0.8rem;
+  }
+  h1 {
+    font-family: var(--display-font); font-style: var(--display-style);
+    font-weight: 400; font-size: clamp(1.8rem, 6vw, 2.8rem);
+    color: var(--primary); letter-spacing: 0.01em; min-height: 1.2em;
+  }
+  .song-meta {
+    margin-top: 0.4rem; font-size: 0.78rem; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--text-dim); min-height: 1.2em;
+  }
+  .panel {
+    width: 100%; max-width: 660px;
+    background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 45%, transparent));
+    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    border-radius: 18px; padding: 1.5rem;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.4);
+    transition: background 0.8s ease, border-color 0.8s ease;
+  }
+  /* ---------- drop zone ---------- */
+  .dropzone {
+    border: 1.5px dashed color-mix(in srgb, var(--text-dim) 55%, transparent);
+    border-radius: 12px; padding: 2.5rem 1.5rem; text-align: center;
+    color: var(--text-dim); cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .dropzone.dragover {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 7%, transparent);
+    color: var(--text);
+  }
+  .dropzone p { line-height: 1.7; font-size: 0.92rem; }
+  .dropzone .hint { font-size: 0.75rem; margin-top: 0.5rem; opacity: 0.8; }
+  .dropzone strong { color: var(--primary); font-weight: 600; }
+  #fileInput { display: none; }
+  /* ---------- errors ---------- */
+  .errors {
+    display: none; margin-top: 1rem; padding: 0.9rem 1.1rem;
+    border-radius: 10px; font-size: 0.82rem; line-height: 1.7;
+    background: color-mix(in srgb, #d06a6a 14%, transparent);
+    border: 1px solid color-mix(in srgb, #d06a6a 40%, transparent);
+    color: var(--text);
+  }
+  .errors.show { display: block; }
+  .errors ul { margin: 0.3rem 0 0 1.1rem; }
+  /* ---------- library ---------- */
+  .library { display: none; margin-bottom: 1.1rem; }
+  .library.show { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .lib-chip {
+    font-size: 0.75rem; padding: 0.4rem 0.9rem; border-radius: 999px;
+    background: transparent; color: var(--text-dim);
+    border: 1px solid color-mix(in srgb, var(--text-dim) 45%, transparent);
+    cursor: pointer; font-family: inherit;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+  .lib-chip:hover { color: var(--text); }
+  .lib-chip.current { color: var(--primary); border-color: var(--primary); }
+  .lib-chip.add { font-weight: 600; }
+  /* ---------- player ---------- */
+  .player { display: none; }
+  .player.show { display: block; }
+  .controls { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.1rem; }
+  button { appearance: none; border: none; cursor: pointer; font-family: inherit; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-play {
+    background: var(--primary); color: var(--bg); font-weight: 600;
+    font-size: 0.85rem; letter-spacing: 0.08em;
+    border-radius: 999px; padding: 0.65rem 1.5rem; min-width: 7.2rem;
+    transition: transform 0.12s ease;
+  }
+  .btn-play:hover { transform: translateY(-1px); }
+  .btn-ghost {
+    background: transparent; color: var(--text-dim);
+    border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+    font-size: 0.85rem; border-radius: 999px; padding: 0.6rem 1.3rem;
+    transition: color 0.2s ease;
+  }
+  .btn-ghost:hover { color: var(--text); }
+  .progress-wrap { flex: 1; }
+  .progress-track { height: 4px; border-radius: 2px; overflow: hidden;
+    background: color-mix(in srgb, var(--text) 14%, transparent); }
+  .progress-fill { height: 100%; width: 0%;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 55%, transparent), var(--primary));
+    transition: width 0.25s linear; }
+  .time-label { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.35rem;
+    text-align: right; font-variant-numeric: tabular-nums; }
+  .section-label { font-size: 0.72rem; letter-spacing: 0.28em; text-transform: uppercase;
+    color: var(--accent); min-height: 1.1em; margin-bottom: 0.9rem; }
+  .lyrics { min-height: 9.5rem; max-height: 13rem; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 0.45rem;
+    scrollbar-width: thin; padding-right: 0.4rem; }
+  .lyric-line {
+    font-family: var(--display-font); font-size: 1.05rem; line-height: 1.5;
+    color: var(--text-dim); opacity: 0.45;
+    transition: opacity 0.5s ease, color 0.5s ease, text-shadow 0.5s ease;
+  }
+  .lyric-line.active { color: var(--primary); opacity: 1; font-style: var(--display-style);
+    text-shadow: 0 0 22px color-mix(in srgb, var(--primary) 38%, transparent); }
+  .lyric-line.passed { opacity: 0.7; color: var(--text); }
+  .lyric-line.instrumental { font-size: 0.85rem; letter-spacing: 0.12em;
+    text-transform: uppercase; font-style: normal; }
+  .footer-info {
+    margin-top: 1.3rem; padding-top: 1rem;
+    border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    font-size: 0.72rem; color: var(--text-dim); letter-spacing: 0.04em; line-height: 1.8;
+  }
+  .footer-info strong { color: var(--text); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="app-header">
+    <div class="app-name">Songsmith</div>
+    <h1 id="songTitle">No song loaded</h1>
+    <div class="song-meta" id="songMeta"></div>
+  </div>
+
+  <div class="panel">
+    <div class="library" id="library"></div>
+
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Load a song file">
+      <p><strong>Drop a .song.json file here</strong><br>or click to browse</p>
+      <p class="hint">Songsmith only reads files in the Songsmith v1 format.</p>
+      <input type="file" id="fileInput" accept=".json,application/json" multiple>
+    </div>
+
+    <div class="errors" id="errorBox"></div>
+
+    <div class="player" id="player">
+      <div class="controls">
+        <button class="btn-play" id="playBtn">Play</button>
+        <button class="btn-ghost" id="restartBtn">Restart</button>
+        <div class="progress-wrap">
+          <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+          <div class="time-label" id="timeLabel">0:00 / 0:00</div>
+        </div>
+      </div>
+      <div class="section-label" id="sectionLabel"></div>
+      <div class="lyrics" id="lyrics"></div>
+      <div class="footer-info" id="footerInfo"></div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Songsmith v1 player
+   Reads .song.json files carrying {"songsmith": 1, ...}. See the
+   Songsmith skill's references/format.md for the authoritative spec.
+   ===================================================================== */
+
+const BEATS_PER_BAR = 4;
+const NOTE_RE = /^[A-G][#b]?-?[0-8]$/;
+
+/* ---------- built-in drum patterns (beats within one bar) ---------- */
+const DRUM_LIBRARY = {
+  none:     { kick: [], snare: [], hat: [] },
+  heartbeat:{ kick: [0, 0.75], snare: [], hat: [] },
+  sparse:   { kick: [0], snare: [2], hat: [] },
+  halfTime: { kick: [0, 2.5], snare: [2], hat: [1, 3] },
+  backbeat: { kick: [0, 2], snare: [1, 3], hat: [0,0.5,1,1.5,2,2.5,3,3.5] },
+  build:    { kick: [0, 2], snare: [1, 3], hat: [0,0.5,1,1.5,2,2.5,3,3.5], rising: true },
+  full:     { kick: [0, 2.5, 3.5], snare: [1, 3], hat: [0,0.5,1,1.5,2,2.5,3,3.5] },
+  fourFloor:{ kick: [0, 1, 2, 3], snare: [1, 3], hat: [0.5, 1.5, 2.5, 3.5] },
+  finale:   { kick: [0, 1.5, 2.5, 3.5], snare: [1, 3], hat: [0,0.5,1,1.5,2,2.5,3,3.5] },
+};
+
+/* ---------- instrument presets ---------- */
+const PRESETS = {
+  silent:   null, // lyrics-only: nothing is built
+  synthpop: {
+    pad:  { synth: "fatsawtooth", attack: 0.9, release: 2.2, filter: 1200, vol: -18 },
+    bass: { wave: "triangle", vol: -10 },
+    lead: { wave: "sine", attack: 0.04, vol: -7, portamento: 0.02 },
+    drums:{ kickVol: -6, snareVol: -12, hatVol: -24, snareNoise: "pink" },
+    reverb: { decay: 4.5, wet: 0.38 },
+  },
+  synthwave: {
+    pad:  { synth: "fatsawtooth", attack: 0.3, release: 1.4, filter: 2200, vol: -17 },
+    bass: { wave: "sawtooth", vol: -11 },
+    lead: { wave: "square", attack: 0.01, vol: -10, portamento: 0.03 },
+    drums:{ kickVol: -4, snareVol: -10, hatVol: -22, snareNoise: "white" },
+    reverb: { decay: 2.8, wet: 0.3 },
+  },
+  piano: {
+    pad:  { synth: "triangle", attack: 0.01, release: 1.6, filter: 3000, vol: -14, strum: 0.02 },
+    bass: { wave: "sine", vol: -12 },
+    lead: { wave: "triangle", attack: 0.005, vol: -8, decay: 0.6, sustain: 0.25 },
+    drums:{ kickVol: -10, snareVol: -16, hatVol: -28, snareNoise: "pink" },
+    reverb: { decay: 3.2, wet: 0.25 },
+  },
+  lofi: {
+    pad:  { synth: "triangle", attack: 0.4, release: 1.8, filter: 800, vol: -16 },
+    bass: { wave: "sine", vol: -9 },
+    lead: { wave: "sine", attack: 0.06, vol: -9, portamento: 0.04 },
+    drums:{ kickVol: -8, snareVol: -16, hatVol: -28, snareNoise: "brown" },
+    reverb: { decay: 2.0, wet: 0.3 },
+  },
+  ambient: {
+    pad:  { synth: "fatsine", attack: 2.5, release: 5.0, filter: 1500, vol: -15 },
+    bass: { wave: "sine", vol: -13 },
+    lead: { wave: "sine", attack: 0.4, vol: -9, portamento: 0.08 },
+    drums:{ kickVol: -14, snareVol: -20, hatVol: -32, snareNoise: "pink" },
+    reverb: { decay: 8.0, wet: 0.55 },
+  },
+  rock: {
+    pad:  { synth: "fatsawtooth", attack: 0.02, release: 0.8, filter: 2800, vol: -16 },
+    bass: { wave: "square", vol: -10 },
+    lead: { wave: "sawtooth", attack: 0.01, vol: -10 },
+    drums:{ kickVol: -2, snareVol: -7, hatVol: -20, snareNoise: "white" },
+    reverb: { decay: 1.4, wet: 0.18 },
+  },
+  bells: {
+    pad:  { synth: "triangle", attack: 0.6, release: 2.5, filter: 2000, vol: -18 },
+    bass: { wave: "sine", vol: -12 },
+    lead: { fm: true, vol: -10 },
+    drums:{ kickVol: -10, snareVol: -16, hatVol: -26, snareNoise: "pink" },
+    reverb: { decay: 5.0, wet: 0.45 },
+  },
+};
+
+/* =====================================================================
+   Validation — the gatekeeper that makes this a "proprietary" format.
+   ===================================================================== */
+function validateSong(data) {
+  const errs = [];
+  const e = msg => errs.push(msg);
+
+  if (!data || typeof data !== "object") { e("File is not a JSON object."); return errs; }
+  if (data.songsmith !== 1) { e('Not a Songsmith file: missing "songsmith": 1 marker.'); return errs; }
+
+  if (!data.meta || typeof data.meta.title !== "string" || !data.meta.title.trim())
+    e('meta.title is required and must be a non-empty string.');
+  const bpm = data.meta && data.meta.bpm;
+  if (typeof bpm !== "number" || bpm < 40 || bpm > 220)
+    e("meta.bpm must be a number between 40 and 220.");
+
+  const preset = data.sound && data.sound.preset;
+  if (!preset || !(preset in PRESETS))
+    e(`sound.preset must be one of: ${Object.keys(PRESETS).join(", ")}.`);
+
+  const chords = data.chords || {};
+  for (const [name, ch] of Object.entries(chords)) {
+    if (!ch || typeof ch !== "object") { e(`Chord "${name}" must be an object.`); continue; }
+    if (ch.bass != null && !NOTE_RE.test(ch.bass)) e(`Chord "${name}": bass "${ch.bass}" is not a valid note.`);
+    if (ch.pad != null) {
+      if (!Array.isArray(ch.pad)) e(`Chord "${name}": pad must be an array of notes.`);
+      else ch.pad.forEach(n => { if (!NOTE_RE.test(n)) e(`Chord "${name}": pad note "${n}" is invalid.`); });
+    }
+  }
+
+  const customDrums = data.drumPatterns || {};
+  for (const [name, p] of Object.entries(customDrums)) {
+    ["kick","snare","hat"].forEach(k => {
+      if (p[k] != null && (!Array.isArray(p[k]) || p[k].some(b => typeof b !== "number" || b < 0 || b >= BEATS_PER_BAR)))
+        e(`drumPatterns.${name}.${k} must be an array of beat numbers in [0, ${BEATS_PER_BAR}).`);
+    });
+  }
+  const drumNames = new Set([...Object.keys(DRUM_LIBRARY), ...Object.keys(customDrums)]);
+
+  if (!Array.isArray(data.sections) || data.sections.length === 0) {
+    e("sections must be a non-empty array.");
+  } else {
+    data.sections.forEach((sec, si) => {
+      const where = `sections[${si}]${sec && sec.name ? ` ("${sec.name}")` : ""}`;
+      if (!sec || typeof sec.name !== "string") e(`${where}: name is required.`);
+      if (sec.drums != null && !drumNames.has(sec.drums))
+        e(`${where}: unknown drum pattern "${sec.drums}".`);
+      if (!Array.isArray(sec.lines) || sec.lines.length === 0) {
+        e(`${where}: lines must be a non-empty array.`); return;
+      }
+      sec.lines.forEach((line, li) => {
+        const lw = `${where}.lines[${li}]`;
+        if (!Array.isArray(line.bars) || line.bars.length === 0) {
+          e(`${lw}: bars must be a non-empty array of chord names (or null for silence).`); return;
+        }
+        line.bars.forEach(c => {
+          if (c !== null && !(c in chords)) e(`${lw}: chord "${c}" is not defined in the chords table.`);
+        });
+        if (line.melody != null) {
+          if (!Array.isArray(line.melody)) { e(`${lw}: melody must be an array of [note, beats] pairs.`); return; }
+          let total = 0;
+          line.melody.forEach(pair => {
+            if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[1] !== "number" || pair[1] <= 0)
+              e(`${lw}: melody entries must be [note, beats] with beats > 0.`);
+            else {
+              if (pair[0] !== null && !NOTE_RE.test(pair[0])) e(`${lw}: melody note "${pair[0]}" is invalid (use null for a rest).`);
+              total += pair[1];
+            }
+          });
+          const lineBeats = line.bars.length * BEATS_PER_BAR;
+          if (total > lineBeats + 0.001)
+            e(`${lw}: melody is ${total} beats but the line only spans ${lineBeats}.`);
+        }
+      });
+    });
+  }
+  return errs;
+}
+
+/* =====================================================================
+   Theming
+   ===================================================================== */
+function applyTheme(theme) {
+  const r = document.documentElement.style;
+  const c = (theme && theme.colors) || {};
+  const f = (theme && theme.fonts) || {};
+  const set = (v, val) => { if (val) r.setProperty(v, val); else r.removeProperty(v); };
+  set("--bg", c.bg); set("--bg-glow", c.bgGlow || c.bg);
+  set("--surface", c.surface); set("--primary", c.primary);
+  set("--accent", c.accent); set("--text", c.text); set("--text-dim", c.textDim);
+  set("--display-font", f.display); set("--body-font", f.body);
+  r.setProperty("--display-style", theme && theme.displayItalic === false ? "normal" : "italic");
+}
+
+/* =====================================================================
+   Audio engine
+   ===================================================================== */
+let inst = null;        // current instruments
+let currentSong = null;
+let totalBeats = 0;
+let scheduled = false;
+let playing = false;
+let progressTimer = null;
+const lyricEls = [];
+
+async function buildInstruments(song) {
+  disposeInstruments();
+  const presetName = song.sound.preset;
+  if (presetName === "silent") { inst = { silent: true }; return; }
+  const base = PRESETS[presetName];
+  const o = song.sound.overrides || {};
+  const cfg = JSON.parse(JSON.stringify(base));
+  if (o.reverbDecay) cfg.reverb.decay = o.reverbDecay;
+  if (o.reverbWet != null) cfg.reverb.wet = o.reverbWet;
+  ["padVolume","bassVolume","leadVolume"].forEach((k, i) => {
+    const t = [cfg.pad, cfg.bass, cfg.lead][i];
+    if (typeof o[k] === "number") t.vol = o[k];
+  });
+  if (typeof o.drumVolume === "number") {
+    cfg.drums.kickVol += o.drumVolume; cfg.drums.snareVol += o.drumVolume; cfg.drums.hatVol += o.drumVolume;
+  }
+
+  const reverb = new Tone.Reverb({ decay: cfg.reverb.decay, wet: cfg.reverb.wet }).toDestination();
+  await reverb.ready;
+  const shortVerb = new Tone.Reverb({ decay: 1.4, wet: 0.2 }).toDestination();
+  await shortVerb.ready;
+
+  const padFilter = new Tone.Filter(cfg.pad.filter, "lowpass").connect(reverb);
+  const pads = new Tone.PolySynth(Tone.Synth, {
+    oscillator: cfg.pad.synth.startsWith("fat")
+      ? { type: cfg.pad.synth, count: 3, spread: 24 }
+      : { type: cfg.pad.synth },
+    envelope: { attack: cfg.pad.attack, decay: 0.4, sustain: 0.8, release: cfg.pad.release },
+  }).connect(padFilter);
+  pads.volume.value = cfg.pad.vol;
+
+  const bass = new Tone.MonoSynth({
+    oscillator: { type: cfg.bass.wave },
+    envelope: { attack: 0.02, decay: 0.3, sustain: 0.7, release: 0.6 },
+    filterEnvelope: { attack: 0.01, decay: 0.4, sustain: 0.4, baseFrequency: 120, octaves: 2 },
+  }).toDestination();
+  bass.volume.value = cfg.bass.vol;
+
+  let lead;
+  if (cfg.lead.fm) {
+    lead = new Tone.FMSynth({ harmonicity: 3, modulationIndex: 12,
+      envelope: { attack: 0.01, decay: 0.8, sustain: 0.2, release: 1.2 } }).connect(reverb);
+  } else {
+    lead = new Tone.Synth({
+      oscillator: { type: cfg.lead.wave },
+      envelope: { attack: cfg.lead.attack, decay: cfg.lead.decay || 0.2, sustain: cfg.lead.sustain ?? 0.7, release: 0.5 },
+      portamento: cfg.lead.portamento || 0,
+    }).connect(reverb);
+  }
+  lead.volume.value = cfg.lead.vol;
+
+  const kick = new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 6,
+    envelope: { attack: 0.001, decay: 0.35, sustain: 0 } }).toDestination();
+  kick.volume.value = cfg.drums.kickVol;
+  const snare = new Tone.NoiseSynth({ noise: { type: cfg.drums.snareNoise },
+    envelope: { attack: 0.001, decay: 0.18, sustain: 0 } }).connect(shortVerb);
+  snare.volume.value = cfg.drums.snareVol;
+  const hat = new Tone.NoiseSynth({ noise: { type: "white" },
+    envelope: { attack: 0.001, decay: 0.04, sustain: 0 } })
+    .connect(new Tone.Filter(8000, "highpass").toDestination());
+  hat.volume.value = cfg.drums.hatVol;
+
+  inst = { pads, bass, lead, kick, snare, hat, strum: cfg.pad.strum || 0,
+           nodes: [reverb, shortVerb, padFilter, pads, bass, lead, kick, snare, hat] };
+}
+
+function disposeInstruments() {
+  if (inst && inst.nodes) inst.nodes.forEach(n => { try { n.dispose(); } catch (_) {} });
+  inst = null;
+}
+
+function scheduleSong(song) {
+  const BEAT = 60 / song.meta.bpm;
+  const lyricsDiv = document.getElementById("lyrics");
+  const sectionLabel = document.getElementById("sectionLabel");
+  lyricsDiv.innerHTML = "";
+  lyricEls.length = 0;
+  const drums = { ...DRUM_LIBRARY, ...(song.drumPatterns || {}) };
+  let beat = 0;
+
+  song.sections.forEach(section => {
+    Tone.Transport.schedule(() => { sectionLabel.textContent = section.name; }, beat * BEAT);
+
+    // section marker for instrumental stretches
+    const sectionHasText = section.lines.some(l => l.text);
+    if (!sectionHasText) {
+      const el = document.createElement("div");
+      el.className = "lyric-line instrumental";
+      el.textContent = `· ${section.name} ·`;
+      const start = beat;
+      lyricEls.push({ el, start });
+      Tone.Transport.schedule(() => activateLine(start), start * BEAT);
+      lyricsDiv.appendChild(el);
+    }
+
+    section.lines.forEach(line => {
+      const lineStart = beat;
+      const lineBeats = line.bars.length * BEATS_PER_BAR;
+
+      if (line.text) {
+        const el = document.createElement("div");
+        el.className = "lyric-line";
+        el.textContent = line.text;
+        lyricEls.push({ el, start: lineStart });
+        Tone.Transport.schedule(() => activateLine(lineStart), lineStart * BEAT);
+        lyricsDiv.appendChild(el);
+      }
+
+      line.bars.forEach((chordName, barIdx) => {
+        const t = (lineStart + barIdx * BEATS_PER_BAR) * BEAT;
+        if (chordName && !inst.silent) {
+          const chord = song.chords[chordName];
+          if (chord.pad && chord.pad.length) {
+            Tone.Transport.schedule(time => {
+              if (inst.strum) chord.pad.forEach((n, i) =>
+                inst.pads.triggerAttackRelease(n, BEATS_PER_BAR * BEAT * 0.95, time + i * inst.strum));
+              else inst.pads.triggerAttackRelease(chord.pad, BEATS_PER_BAR * BEAT * 0.95, time);
+            }, t);
+          }
+          if (chord.bass) {
+            Tone.Transport.schedule(time => inst.bass.triggerAttackRelease(chord.bass, 2 * BEAT, time), t);
+            Tone.Transport.schedule(time => inst.bass.triggerAttackRelease(chord.bass, 1.5 * BEAT, time), t + 2 * BEAT);
+          }
+        }
+        if (!inst.silent) scheduleDrumBar(drums[section.drums || "none"], lineStart + barIdx * BEATS_PER_BAR, BEAT);
+      });
+
+      if (line.melody && !inst.silent) {
+        let off = 0;
+        line.melody.forEach(([note, dur]) => {
+          if (note !== null) {
+            const t = (lineStart + off) * BEAT;
+            Tone.Transport.schedule(time => inst.lead.triggerAttackRelease(note, dur * BEAT * 0.92, time), t);
+          }
+          off += dur;
+        });
+      }
+      beat += lineBeats;
+    });
+  });
+
+  totalBeats = beat;
+  Tone.Transport.schedule(() => stopPlayback(true), totalBeats * BEAT + 2);
+}
+
+function scheduleDrumBar(pattern, barStartBeat, BEAT) {
+  if (!pattern) return;
+  const at = b => (barStartBeat + b) * BEAT;
+  (pattern.kick || []).forEach(b =>
+    Tone.Transport.schedule(t => inst.kick.triggerAttackRelease("C1", 0.2, t), at(b)));
+  (pattern.snare || []).forEach(b =>
+    Tone.Transport.schedule(t => inst.snare.triggerAttackRelease(0.2, t), at(b)));
+  (pattern.hat || []).forEach(b => {
+    const vel = pattern.rising ? 0.35 + b * 0.1 : (b % 1 === 0 ? 0.6 : 0.35);
+    Tone.Transport.schedule(t => inst.hat.triggerAttackRelease(0.05, t, vel), at(b));
+  });
+}
+
+function activateLine(start) {
+  lyricEls.forEach(({ el, start: s }) => {
+    el.classList.remove("active");
+    el.classList.toggle("passed", s < start);
+  });
+  const mine = lyricEls.find(x => x.start === start);
+  if (mine) {
+    mine.el.classList.add("active");
+    mine.el.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+/* =====================================================================
+   Transport + UI
+   ===================================================================== */
+const playBtn = document.getElementById("playBtn");
+const restartBtn = document.getElementById("restartBtn");
+const progress = document.getElementById("progress");
+const timeLabel = document.getElementById("timeLabel");
+
+function fmt(sec) {
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60).toString().padStart(2, "0");
+  return `${m}:${s}`;
+}
+function startProgressLoop(song) {
+  const total = totalBeats * (60 / song.meta.bpm);
+  if (progressTimer) clearInterval(progressTimer);
+  progressTimer = setInterval(() => {
+    const t = Tone.Transport.seconds;
+    progress.style.width = Math.min(100, (t / total) * 100) + "%";
+    timeLabel.textContent = `${fmt(t)} / ${fmt(total)}`;
+  }, 250);
+}
+function stopPlayback(ended = false) {
+  Tone.Transport.pause();
+  playing = false;
+  playBtn.textContent = ended ? "Play again" : "Resume";
+  if (progressTimer) clearInterval(progressTimer);
+  if (ended) {
+    document.getElementById("sectionLabel").textContent = "fin.";
+    Tone.Transport.position = 0;
+    Tone.Transport.cancel(0);
+    scheduled = false;
+  }
+}
+async function startFresh(song) {
+  Tone.Transport.stop();
+  Tone.Transport.cancel(0);
+  Tone.Transport.position = 0;
+  Tone.Transport.bpm.value = song.meta.bpm;
+  scheduleSong(song);
+  scheduled = true;
+}
+
+playBtn.addEventListener("click", async () => {
+  if (!currentSong) return;
+  if (playing) { stopPlayback(false); return; }
+  await Tone.start();
+  if (!inst) await buildInstruments(currentSong);
+  if (!scheduled) await startFresh(currentSong);
+  Tone.Transport.start();
+  playing = true;
+  playBtn.textContent = "Pause";
+  startProgressLoop(currentSong);
+});
+restartBtn.addEventListener("click", async () => {
+  if (!currentSong) return;
+  await Tone.start();
+  if (!inst) await buildInstruments(currentSong);
+  await startFresh(currentSong);
+  Tone.Transport.start();
+  playing = true;
+  playBtn.textContent = "Pause";
+  startProgressLoop(currentSong);
+});
+
+/* =====================================================================
+   Ingestion + library
+   ===================================================================== */
+const library = []; // {name, song} for this session only
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+const errorBox = document.getElementById("errorBox");
+
+function showErrors(fileName, errs) {
+  errorBox.innerHTML = `<strong>Couldn't load ${escapeHtml(fileName)}:</strong><ul>` +
+    errs.slice(0, 8).map(x => `<li>${escapeHtml(x)}</li>`).join("") +
+    (errs.length > 8 ? `<li>…and ${errs.length - 8} more.</li>` : "") + `</ul>`;
+  errorBox.classList.add("show");
+}
+function clearErrors() { errorBox.classList.remove("show"); errorBox.innerHTML = ""; }
+function escapeHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+function loadSong(song, idx) {
+  if (playing) stopPlayback(false);
+  Tone.Transport.stop(); Tone.Transport.cancel(0); Tone.Transport.position = 0;
+  disposeInstruments();
+  scheduled = false; playing = false;
+  currentSong = song;
+
+  applyTheme(song.theme);
+  document.getElementById("songTitle").textContent = song.meta.title;
+  const metaBits = [song.meta.artist, song.meta.key, `${song.meta.bpm} bpm`].filter(Boolean);
+  document.getElementById("songMeta").textContent = metaBits.join(" · ");
+  document.getElementById("sectionLabel").textContent = "Press play";
+  document.getElementById("lyrics").innerHTML = "";
+  document.getElementById("footerInfo").innerHTML = buildFooter(song);
+  progress.style.width = "0%";
+  timeLabel.textContent = "0:00 / 0:00";
+  playBtn.textContent = "Play";
+  document.getElementById("player").classList.add("show");
+  renderLibrary(idx);
+}
+
+function buildFooter(song) {
+  const secs = song.sections.map(s => escapeHtml(s.name)).join(" → ");
+  const desc = song.meta.description ? `<br>${escapeHtml(song.meta.description)}` : "";
+  return `<strong>${escapeHtml(song.sound.preset)}</strong> preset · ${secs}${desc}`;
+}
+
+function renderLibrary(currentIdx) {
+  const lib = document.getElementById("library");
+  lib.innerHTML = "";
+  library.forEach((entry, i) => {
+    const b = document.createElement("button");
+    b.className = "lib-chip" + (i === currentIdx ? " current" : "");
+    b.textContent = entry.song.meta.title;
+    b.addEventListener("click", () => loadSong(entry.song, i));
+    lib.appendChild(b);
+  });
+  const add = document.createElement("button");
+  add.className = "lib-chip add";
+  add.textContent = "+ add song";
+  add.addEventListener("click", () => fileInput.click());
+  lib.appendChild(add);
+  lib.classList.toggle("show", library.length > 0);
+  dropzone.style.display = library.length > 0 ? "none" : "block";
+}
+
+async function ingestFiles(fileList) {
+  clearErrors();
+  for (const file of fileList) {
+    let data;
+    try { data = JSON.parse(await file.text()); }
+    catch (_) { showErrors(file.name, ["File is not valid JSON."]); continue; }
+    const errs = validateSong(data);
+    if (errs.length) { showErrors(file.name, errs); continue; }
+    library.push({ name: file.name, song: data });
+    loadSong(data, library.length - 1);
+  }
+}
+
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+fileInput.addEventListener("change", () => { ingestFiles(fileInput.files); fileInput.value = ""; });
+["dragover", "dragenter"].forEach(ev => document.body.addEventListener(ev, e => {
+  e.preventDefault(); dropzone.classList.add("dragover");
+}));
+["dragleave", "drop"].forEach(ev => document.body.addEventListener(ev, e => {
+  e.preventDefault(); dropzone.classList.remove("dragover");
+}));
+document.body.addEventListener("drop", e => {
+  if (e.dataTransfer && e.dataTransfer.files.length) ingestFiles(e.dataTransfer.files);
+});
+</script>
+</body>
+</html>
