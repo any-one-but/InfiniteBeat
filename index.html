@@ -3,683 +3,667 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Songsmith</title>
+<title>Infinite Lofi</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 <style>
   :root {
-    /* default theme — overridden per song */
-    --bg: #14121f;
-    --bg-glow: #221d38;
-    --surface: #1d1930;
-    --primary: #c9a0dc;
-    --accent: #e8c9a0;
-    --text: #d8d2ea;
-    --text-dim: #756d96;
-    --display-font: Georgia, "Times New Roman", serif;
-    --body-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    --display-style: italic;
+    color-scheme: dark;
+    --bg: #070711;
+    --surface: rgba(18, 16, 34, 0.72);
+    --line: rgba(210, 200, 255, 0.16);
+    --text: #f5edf8;
+    --muted: #aaa5ba;
+    --coral: #ff987f;
+    --lilac: #bb7eff;
+    --cyan: #72ddf0;
+    --amber: #ffd099;
+    --active: var(--lilac);
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; margin: 0; }
   body {
-    background: radial-gradient(ellipse at 50% -10%, var(--bg-glow) 0%, var(--bg) 60%);
+    overflow-x: hidden;
+    background:
+      radial-gradient(circle at 48% 36%, rgba(82, 43, 126, 0.2), transparent 34rem),
+      radial-gradient(circle at 12% 76%, rgba(112, 43, 50, 0.12), transparent 28rem),
+      radial-gradient(circle at 88% 72%, rgba(20, 101, 133, 0.12), transparent 30rem),
+      var(--bg);
     color: var(--text);
-    font-family: var(--body-font);
-    display: flex; flex-direction: column; align-items: center;
-    min-height: 100vh; padding: 2rem 1.25rem 3rem;
-    transition: background 0.8s ease, color 0.8s ease;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
-  .app-header { text-align: center; margin-bottom: 1.5rem; width: 100%; max-width: 660px; }
-  .app-name {
-    font-size: 0.7rem; letter-spacing: 0.32em; text-transform: uppercase;
-    color: var(--text-dim); margin-bottom: 0.8rem;
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .3;
+    background-image: radial-gradient(rgba(255,255,255,.65) .5px, transparent .5px);
+    background-size: 33px 33px; mask-image: linear-gradient(to bottom, black, transparent 76%);
   }
-  h1 {
-    font-family: var(--display-font); font-style: var(--display-style);
-    font-weight: 400; font-size: clamp(1.8rem, 6vw, 2.8rem);
-    color: var(--primary); letter-spacing: 0.01em; min-height: 1.2em;
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+  .app { width: min(1500px, 100%); margin: auto; padding: 32px clamp(20px, 4vw, 64px) 42px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+  .brand h1 {
+    margin: 0; font: 400 clamp(42px, 6vw, 78px)/.95 Georgia, "Times New Roman", serif;
+    letter-spacing: -.055em; background: linear-gradient(100deg, var(--amber), #f2d9ef 60%, var(--lilac));
+    -webkit-background-clip: text; color: transparent;
   }
-  .song-meta {
-    margin-top: 0.4rem; font-size: 0.78rem; letter-spacing: 0.18em;
-    text-transform: uppercase; color: var(--text-dim); min-height: 1.2em;
+  .brand p { margin: 13px 0 0; color: var(--muted); font-size: clamp(14px, 1.5vw, 18px); }
+  .surprise {
+    border: 1px solid color-mix(in srgb, var(--amber) 60%, var(--lilac));
+    background: rgba(15, 13, 29, .7); border-radius: 999px; padding: 13px 20px;
+    display: flex; gap: 10px; align-items: center; transition: .25s ease;
   }
-  .panel {
-    width: 100%; max-width: 660px;
-    background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 45%, transparent));
-    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
-    border-radius: 18px; padding: 1.5rem;
-    box-shadow: 0 30px 60px rgba(0,0,0,0.4);
-    transition: background 0.8s ease, border-color 0.8s ease;
+  .surprise:hover { transform: translateY(-2px); box-shadow: 0 0 28px rgba(187,126,255,.2); }
+  .stage {
+    min-height: 500px; display: grid; grid-template-columns: minmax(210px, .65fr) minmax(400px, 1.9fr) minmax(210px, .65fr);
+    align-items: center; gap: 20px; margin: 8px 0 10px;
   }
-  /* ---------- drop zone ---------- */
-  .dropzone {
-    border: 1.5px dashed color-mix(in srgb, var(--text-dim) 55%, transparent);
-    border-radius: 12px; padding: 2.5rem 1.5rem; text-align: center;
-    color: var(--text-dim); cursor: pointer;
-    transition: border-color 0.2s ease, background 0.2s ease;
+  .now { align-self: center; max-width: 260px; }
+  .eyebrow { color: var(--coral); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; }
+  .now h2 { font: 400 clamp(30px, 3vw, 44px)/1.05 Georgia, serif; color: var(--coral); margin: 16px 0 11px; }
+  .now p { margin: 0; color: #c5bfcd; font-size: 17px; line-height: 1.55; }
+  .blend-note { display: flex; align-items: center; gap: 12px; margin-top: 70px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .blend-note::before { content: ""; width: 38px; height: 1px; background: linear-gradient(90deg, transparent, var(--coral)); box-shadow: 8px 0 8px var(--coral); }
+  .visual-wrap { position: relative; width: 100%; aspect-ratio: 1.55; min-height: 380px; }
+  #visualizer { width: 100%; height: 100%; display: block; }
+  .visual-center {
+    position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+    width: 94px; height: 94px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #fff4d9, var(--coral) 22%, #b9517c 56%, rgba(75,34,103,.25) 70%);
+    box-shadow: 0 0 30px var(--coral), 0 0 90px rgba(187,126,255,.55); pointer-events: none;
+    transition: transform .5s ease, filter .5s ease;
   }
-  .dropzone.dragover {
-    border-color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 7%, transparent);
-    color: var(--text);
+  .playing .visual-center { animation: breathe 2.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: translate(-50%, -50%) scale(1.12); filter: brightness(1.18); } }
+  .transport { text-align: center; align-self: center; }
+  .transport .forever { color: #bda6d8; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; }
+  #timer { display: block; margin: 10px 0 0; font: 400 clamp(35px, 4vw, 58px)/1 Georgia, serif; background: linear-gradient(90deg, var(--amber), var(--lilac)); -webkit-background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
+  .infinity { color: var(--lilac); font-size: 40px; line-height: .8; }
+  .play {
+    width: 142px; height: 142px; margin: 22px auto 14px; border-radius: 50%;
+    border: 2px solid transparent; position: relative; display: grid; place-items: center;
+    background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(135deg, var(--amber), var(--coral), var(--lilac)) border-box;
+    box-shadow: 0 0 30px rgba(255,152,127,.25), inset 0 0 30px rgba(187,126,255,.08);
+    transition: transform .2s ease, box-shadow .2s ease;
   }
-  .dropzone p { line-height: 1.7; font-size: 0.92rem; }
-  .dropzone .hint { font-size: 0.75rem; margin-top: 0.5rem; opacity: 0.8; }
-  .dropzone strong { color: var(--primary); font-weight: 600; }
-  #fileInput { display: none; }
-  /* ---------- errors ---------- */
-  .errors {
-    display: none; margin-top: 1rem; padding: 0.9rem 1.1rem;
-    border-radius: 10px; font-size: 0.82rem; line-height: 1.7;
-    background: color-mix(in srgb, #d06a6a 14%, transparent);
-    border: 1px solid color-mix(in srgb, #d06a6a 40%, transparent);
-    color: var(--text);
+  .play:hover { transform: scale(1.035); box-shadow: 0 0 45px rgba(255,152,127,.38), inset 0 0 30px rgba(187,126,255,.12); }
+  .play-icon { width: 30px; height: 42px; display: flex; justify-content: center; gap: 9px; }
+  .play-icon i { display: block; width: 9px; height: 42px; border-radius: 5px; background: white; box-shadow: 0 0 13px white; }
+  .play-icon.paused { width: 0; height: 0; margin-left: 8px; border-top: 20px solid transparent; border-bottom: 20px solid transparent; border-left: 30px solid white; filter: drop-shadow(0 0 8px white); }
+  .play-icon.paused i { display: none; }
+  #skipBtn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.025); color: var(--muted); font-size: 17px; }
+  .controls { border-top: 1px solid rgba(255,255,255,.08); padding-top: 26px; display: grid; grid-template-columns: 1.25fr 1.25fr .8fr .8fr; gap: 24px; }
+  .control-group + .control-group { border-left: 1px solid rgba(255,255,255,.11); padding-left: 24px; }
+  .group-title { margin: 0 0 15px; color: var(--active); text-transform: uppercase; letter-spacing: .17em; font-size: 13px; }
+  .tag-grid { display: grid; grid-template-columns: repeat(3, minmax(90px, 1fr)); gap: 10px; }
+  .world .tag-grid { grid-template-columns: repeat(2, minmax(105px, 1fr)); }
+  .motion .tag-grid, .tempo .tag-grid { grid-template-columns: 1fr; }
+  .tag {
+    min-height: 58px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.018);
+    padding: 10px 12px; display: flex; gap: 9px; align-items: center; justify-content: flex-start;
+    color: #c8c2d0; transition: .2s ease; white-space: nowrap;
   }
-  .errors.show { display: block; }
-  .errors ul { margin: 0.3rem 0 0 1.1rem; }
-  /* ---------- library ---------- */
-  .library { display: none; margin-bottom: 1.1rem; }
-  .library.show { display: flex; flex-wrap: wrap; gap: 0.45rem; }
-  .lib-chip {
-    font-size: 0.75rem; padding: 0.4rem 0.9rem; border-radius: 999px;
-    background: transparent; color: var(--text-dim);
-    border: 1px solid color-mix(in srgb, var(--text-dim) 45%, transparent);
-    cursor: pointer; font-family: inherit;
-    transition: color 0.2s ease, border-color 0.2s ease;
+  .tag:hover { border-color: color-mix(in srgb, var(--tag-color, var(--lilac)) 55%, white); color: white; transform: translateY(-1px); }
+  .tag.active {
+    color: white; border-color: var(--tag-color, var(--lilac));
+    background: color-mix(in srgb, var(--tag-color, var(--lilac)) 13%, transparent);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--tag-color, var(--lilac)) 33%, transparent), inset 0 0 14px color-mix(in srgb, var(--tag-color, var(--lilac)) 8%, transparent);
   }
-  .lib-chip:hover { color: var(--text); }
-  .lib-chip.current { color: var(--primary); border-color: var(--primary); }
-  .lib-chip.add { font-weight: 600; }
-  /* ---------- player ---------- */
-  .player { display: none; }
-  .player.show { display: block; }
-  .controls { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.1rem; }
-  button { appearance: none; border: none; cursor: pointer; font-family: inherit; }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .btn-play {
-    background: var(--primary); color: var(--bg); font-weight: 600;
-    font-size: 0.85rem; letter-spacing: 0.08em;
-    border-radius: 999px; padding: 0.65rem 1.5rem; min-width: 7.2rem;
-    transition: transform 0.12s ease;
+  .tag.pending::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin-left: auto; animation: blink .8s alternate infinite; }
+  @keyframes blink { to { opacity: .25; } }
+  .tag span:first-child { width: 21px; font-size: 18px; text-align: center; color: var(--tag-color, var(--lilac)); }
+  .feeling { --active: var(--coral); } .feeling .tag { --tag-color: var(--coral); }
+  .world { --active: var(--lilac); } .world .tag { --tag-color: var(--lilac); }
+  .motion { --active: var(--cyan); } .motion .tag { --tag-color: var(--cyan); }
+  .tempo { --active: var(--amber); } .tempo .tag { --tag-color: var(--amber); }
+  footer { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 30px; color: var(--muted); font-size: 13px; text-align: center; }
+  footer::before, footer::after { content: ""; height: 1px; width: min(150px, 14vw); background: linear-gradient(90deg, transparent, var(--coral)); }
+  footer::after { background: linear-gradient(90deg, var(--cyan), transparent); }
+  footer strong { font-weight: 500; background: linear-gradient(90deg, var(--coral), var(--lilac), var(--cyan)); -webkit-background-clip: text; color: transparent; }
+  #status { min-width: 120px; }
+  @media (max-width: 1050px) {
+    .stage { grid-template-columns: 1fr 1fr; min-height: 0; margin-top: 34px; }
+    .visual-wrap { grid-column: 1 / -1; grid-row: 1; width: min(780px, 100%); margin: auto; }
+    .now { grid-column: 1; grid-row: 2; padding-left: 12px; } .transport { grid-column: 2; grid-row: 2; }
+    .blend-note { margin-top: 24px; } .controls { grid-template-columns: 1fr 1fr; }
+    .motion { border-left: 0 !important; padding-left: 0 !important; }
+    .motion .tag-grid, .tempo .tag-grid { grid-template-columns: repeat(3, 1fr); }
   }
-  .btn-play:hover { transform: translateY(-1px); }
-  .btn-ghost {
-    background: transparent; color: var(--text-dim);
-    border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
-    font-size: 0.85rem; border-radius: 999px; padding: 0.6rem 1.3rem;
-    transition: color 0.2s ease;
+  @media (max-width: 700px) {
+    .app { padding: 22px 16px 32px; } header { align-items: center; } .surprise { padding: 11px 14px; font-size: 0; } .surprise span { font-size: 19px; }
+    .stage { display: flex; flex-direction: column; margin-top: 20px; gap: 18px; } .visual-wrap { min-height: 260px; }
+    .now { max-width: none; text-align: center; order: 2; } .now h2 { margin: 8px 0; } .blend-note { justify-content: center; margin-top: 14px; }
+    .transport { order: 3; } .play { width: 110px; height: 110px; margin: 14px auto 10px; }
+    .controls { grid-template-columns: 1fr; gap: 24px; margin-top: 28px; }
+    .control-group + .control-group { border-left: 0; padding-left: 0; border-top: 1px solid rgba(255,255,255,.1); padding-top: 22px; }
+    .motion { grid-column: auto; } .motion .tag-grid, .tempo .tag-grid, .tag-grid, .world .tag-grid { grid-template-columns: repeat(2, 1fr); }
+    .tag { min-height: 52px; } footer { margin-top: 24px; }
   }
-  .btn-ghost:hover { color: var(--text); }
-  .progress-wrap { flex: 1; }
-  .progress-track { height: 4px; border-radius: 2px; overflow: hidden;
-    background: color-mix(in srgb, var(--text) 14%, transparent); }
-  .progress-fill { height: 100%; width: 0%;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 55%, transparent), var(--primary));
-    transition: width 0.25s linear; }
-  .time-label { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.35rem;
-    text-align: right; font-variant-numeric: tabular-nums; }
-  .section-label { font-size: 0.72rem; letter-spacing: 0.28em; text-transform: uppercase;
-    color: var(--accent); min-height: 1.1em; margin-bottom: 0.9rem; }
-  .lyrics { min-height: 9.5rem; max-height: 13rem; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 0.45rem;
-    scrollbar-width: thin; padding-right: 0.4rem; }
-  .lyric-line {
-    font-family: var(--display-font); font-size: 1.05rem; line-height: 1.5;
-    color: var(--text-dim); opacity: 0.45;
-    transition: opacity 0.5s ease, color 0.5s ease, text-shadow 0.5s ease;
-  }
-  .lyric-line.active { color: var(--primary); opacity: 1; font-style: var(--display-style);
-    text-shadow: 0 0 22px color-mix(in srgb, var(--primary) 38%, transparent); }
-  .lyric-line.passed { opacity: 0.7; color: var(--text); }
-  .lyric-line.instrumental { font-size: 0.85rem; letter-spacing: 0.12em;
-    text-transform: uppercase; font-style: normal; }
-  .footer-info {
-    margin-top: 1.3rem; padding-top: 1rem;
-    border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
-    font-size: 0.72rem; color: var(--text-dim); letter-spacing: 0.04em; line-height: 1.8;
-  }
-  .footer-info strong { color: var(--text); font-weight: 600; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-  <div class="app-header">
-    <div class="app-name">Songsmith</div>
-    <h1 id="songTitle">No song loaded</h1>
-    <div class="song-meta" id="songMeta"></div>
-  </div>
+<main class="app" id="app">
+  <header>
+    <div class="brand"><h1>Infinite Lofi</h1><p>Endless lofi. Yours to shape.</p></div>
+    <button class="surprise" id="surpriseBtn"><span>✦</span> Surprise me</button>
+  </header>
 
-  <div class="panel">
-    <div class="library" id="library"></div>
-
-    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Load a song file">
-      <p><strong>Drop a .song.json file here</strong><br>or click to browse</p>
-      <p class="hint">Songsmith only reads files in the Songsmith v1 format.</p>
-      <input type="file" id="fileInput" accept=".json,application/json" multiple>
+  <section class="stage">
+    <div class="now">
+      <div class="eyebrow">Now becoming</div>
+      <h2 id="momentTitle">Rainy Window</h2>
+      <p id="momentDesc">A warm, layered beat tape with soft room ambience</p>
+      <div class="blend-note" id="blendNote">Changes blend in at the next musical phrase</div>
     </div>
+    <div class="visual-wrap"><canvas id="visualizer"></canvas><div class="visual-center"></div></div>
+    <div class="transport">
+      <div class="forever">Playing forever</div><time id="timer">0:00:00</time><div class="infinity">∞</div>
+      <button class="play" id="playBtn" aria-label="Play music"><span class="play-icon paused" id="playIcon"><i></i><i></i></span></button>
+      <button id="skipBtn" aria-label="Move to a new musical phrase">↠</button>
+    </div>
+  </section>
 
-    <div class="errors" id="errorBox"></div>
-
-    <div class="player" id="player">
-      <div class="controls">
-        <button class="btn-play" id="playBtn">Play</button>
-        <button class="btn-ghost" id="restartBtn">Restart</button>
-        <div class="progress-wrap">
-          <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
-          <div class="time-label" id="timeLabel">0:00 / 0:00</div>
-        </div>
+  <section class="controls" aria-label="Shape the music">
+    <div class="control-group feeling">
+      <h3 class="group-title">♡ &nbsp; Feeling</h3>
+      <div class="tag-grid">
+        <button class="tag" data-tag="dark"><span>☾</span>Dark</button>
+        <button class="tag active" data-tag="upbeat"><span>☀</span>Upbeat</button>
+        <button class="tag" data-tag="sad"><span>☂</span>Sad</button>
+        <button class="tag" data-tag="peppy"><span>☆</span>Peppy</button>
+        <button class="tag" data-tag="tense"><span>ϟ</span>Tense</button>
+        <button class="tag" data-tag="liminal"><span>□</span>Liminal</button>
       </div>
-      <div class="section-label" id="sectionLabel"></div>
-      <div class="lyrics" id="lyrics"></div>
-      <div class="footer-info" id="footerInfo"></div>
     </div>
-  </div>
+    <div class="control-group world">
+      <h3 class="group-title">◎ &nbsp; Flavor</h3>
+      <div class="tag-grid">
+        <button class="tag" data-tag="synthpop"><span>✦</span>Neon haze</button>
+        <button class="tag active" data-tag="hiphop"><span>◒</span>Beat tape</button>
+        <button class="tag" data-tag="medieval"><span>♜</span>Fireside</button>
+        <button class="tag" data-tag="cyberpunk"><span>▥</span>Night drive</button>
+        <button class="tag" data-tag="ambient"><span>≈</span>Dreamscape</button>
+      </div>
+    </div>
+    <div class="control-group motion">
+      <h3 class="group-title">≈ &nbsp; Motion</h3>
+      <div class="tag-grid">
+        <button class="tag" data-tag="dramatic"><span>↗</span>Dramatic</button>
+        <button class="tag active" data-tag="spacious"><span>◯</span>Spacious</button>
+        <button class="tag" data-tag="driving"><span>≫</span>Driving</button>
+        <button class="tag" data-tag="rainy"><span>☂</span>Rainy</button>
+      </div>
+    </div>
+    <div class="control-group tempo">
+      <h3 class="group-title">◴ &nbsp; Tempo</h3>
+      <div class="tag-grid">
+        <button class="tag" data-tag="slow"><span>○</span>Slow</button>
+        <button class="tag active" data-tag="medium"><span>◐</span>Medium</button>
+        <button class="tag" data-tag="fast"><span>●</span>Fast</button>
+      </div>
+    </div>
+  </section>
+  <footer>Your selections shape what comes next. <strong id="status">Press play to begin.</strong></footer>
+</main>
 
 <script>
 "use strict";
-/* =====================================================================
-   Songsmith v1 player
-   Reads .song.json files carrying {"songsmith": 1, ...}. See the
-   Songsmith skill's references/format.md for the authoritative spec.
-   ===================================================================== */
 
-const BEATS_PER_BAR = 4;
-const NOTE_RE = /^[A-G][#b]?-?[0-8]$/;
-
-/* ---------- built-in drum patterns (beats within one bar) ---------- */
-const DRUM_LIBRARY = {
-  none:     { kick: [], snare: [], hat: [] },
-  heartbeat:{ kick: [0, 0.75], snare: [], hat: [] },
-  sparse:   { kick: [0], snare: [2], hat: [] },
-  halfTime: { kick: [0, 2.5], snare: [2], hat: [1, 3] },
-  backbeat: { kick: [0, 2], snare: [1, 3], hat: [0,0.5,1,1.5,2,2.5,3,3.5] },
-  build:    { kick: [0, 2], snare: [1, 3], hat: [0,0.5,1,1.5,2,2.5,3,3.5], rising: true },
-  full:     { kick: [0, 2.5, 3.5], snare: [1, 3], hat: [0,0.5,1,1.5,2,2.5,3,3.5] },
-  fourFloor:{ kick: [0, 1, 2, 3], snare: [1, 3], hat: [0.5, 1.5, 2.5, 3.5] },
-  finale:   { kick: [0, 1.5, 2.5, 3.5], snare: [1, 3], hat: [0,0.5,1,1.5,2,2.5,3,3.5] },
-};
-
-/* ---------- instrument presets ---------- */
-const PRESETS = {
-  silent:   null, // lyrics-only: nothing is built
-  synthpop: {
-    pad:  { synth: "fatsawtooth", attack: 0.9, release: 2.2, filter: 1200, vol: -18 },
-    bass: { wave: "triangle", vol: -10 },
-    lead: { wave: "sine", attack: 0.04, vol: -7, portamento: 0.02 },
-    drums:{ kickVol: -6, snareVol: -12, hatVol: -24, snareNoise: "pink" },
-    reverb: { decay: 4.5, wet: 0.38 },
-  },
-  synthwave: {
-    pad:  { synth: "fatsawtooth", attack: 0.3, release: 1.4, filter: 2200, vol: -17 },
-    bass: { wave: "sawtooth", vol: -11 },
-    lead: { wave: "square", attack: 0.01, vol: -10, portamento: 0.03 },
-    drums:{ kickVol: -4, snareVol: -10, hatVol: -22, snareNoise: "white" },
-    reverb: { decay: 2.8, wet: 0.3 },
-  },
-  piano: {
-    pad:  { synth: "triangle", attack: 0.01, release: 1.6, filter: 3000, vol: -14, strum: 0.02 },
-    bass: { wave: "sine", vol: -12 },
-    lead: { wave: "triangle", attack: 0.005, vol: -8, decay: 0.6, sustain: 0.25 },
-    drums:{ kickVol: -10, snareVol: -16, hatVol: -28, snareNoise: "pink" },
-    reverb: { decay: 3.2, wet: 0.25 },
-  },
-  lofi: {
-    pad:  { synth: "triangle", attack: 0.4, release: 1.8, filter: 800, vol: -16 },
-    bass: { wave: "sine", vol: -9 },
-    lead: { wave: "sine", attack: 0.06, vol: -9, portamento: 0.04 },
-    drums:{ kickVol: -8, snareVol: -16, hatVol: -28, snareNoise: "brown" },
-    reverb: { decay: 2.0, wet: 0.3 },
-  },
-  ambient: {
-    pad:  { synth: "fatsine", attack: 2.5, release: 5.0, filter: 1500, vol: -15 },
-    bass: { wave: "sine", vol: -13 },
-    lead: { wave: "sine", attack: 0.4, vol: -9, portamento: 0.08 },
-    drums:{ kickVol: -14, snareVol: -20, hatVol: -32, snareNoise: "pink" },
-    reverb: { decay: 8.0, wet: 0.55 },
-  },
-  rock: {
-    pad:  { synth: "fatsawtooth", attack: 0.02, release: 0.8, filter: 2800, vol: -16 },
-    bass: { wave: "square", vol: -10 },
-    lead: { wave: "sawtooth", attack: 0.01, vol: -10 },
-    drums:{ kickVol: -2, snareVol: -7, hatVol: -20, snareNoise: "white" },
-    reverb: { decay: 1.4, wet: 0.18 },
-  },
-  bells: {
-    pad:  { synth: "triangle", attack: 0.6, release: 2.5, filter: 2000, vol: -18 },
-    bass: { wave: "sine", vol: -12 },
-    lead: { fm: true, vol: -10 },
-    drums:{ kickVol: -10, snareVol: -16, hatVol: -26, snareNoise: "pink" },
-    reverb: { decay: 5.0, wet: 0.45 },
-  },
-};
-
-/* =====================================================================
-   Validation — the gatekeeper that makes this a "proprietary" format.
-   ===================================================================== */
-function validateSong(data) {
-  const errs = [];
-  const e = msg => errs.push(msg);
-
-  if (!data || typeof data !== "object") { e("File is not a JSON object."); return errs; }
-  if (data.songsmith !== 1) { e('Not a Songsmith file: missing "songsmith": 1 marker.'); return errs; }
-
-  if (!data.meta || typeof data.meta.title !== "string" || !data.meta.title.trim())
-    e('meta.title is required and must be a non-empty string.');
-  const bpm = data.meta && data.meta.bpm;
-  if (typeof bpm !== "number" || bpm < 40 || bpm > 220)
-    e("meta.bpm must be a number between 40 and 220.");
-
-  const preset = data.sound && data.sound.preset;
-  if (!preset || !(preset in PRESETS))
-    e(`sound.preset must be one of: ${Object.keys(PRESETS).join(", ")}.`);
-
-  const chords = data.chords || {};
-  for (const [name, ch] of Object.entries(chords)) {
-    if (!ch || typeof ch !== "object") { e(`Chord "${name}" must be an object.`); continue; }
-    if (ch.bass != null && !NOTE_RE.test(ch.bass)) e(`Chord "${name}": bass "${ch.bass}" is not a valid note.`);
-    if (ch.pad != null) {
-      if (!Array.isArray(ch.pad)) e(`Chord "${name}": pad must be an array of notes.`);
-      else ch.pad.forEach(n => { if (!NOTE_RE.test(n)) e(`Chord "${name}": pad note "${n}" is invalid.`); });
-    }
-  }
-
-  const customDrums = data.drumPatterns || {};
-  for (const [name, p] of Object.entries(customDrums)) {
-    ["kick","snare","hat"].forEach(k => {
-      if (p[k] != null && (!Array.isArray(p[k]) || p[k].some(b => typeof b !== "number" || b < 0 || b >= BEATS_PER_BAR)))
-        e(`drumPatterns.${name}.${k} must be an array of beat numbers in [0, ${BEATS_PER_BAR}).`);
-    });
-  }
-  const drumNames = new Set([...Object.keys(DRUM_LIBRARY), ...Object.keys(customDrums)]);
-
-  if (!Array.isArray(data.sections) || data.sections.length === 0) {
-    e("sections must be a non-empty array.");
-  } else {
-    data.sections.forEach((sec, si) => {
-      const where = `sections[${si}]${sec && sec.name ? ` ("${sec.name}")` : ""}`;
-      if (!sec || typeof sec.name !== "string") e(`${where}: name is required.`);
-      if (sec.drums != null && !drumNames.has(sec.drums))
-        e(`${where}: unknown drum pattern "${sec.drums}".`);
-      if (!Array.isArray(sec.lines) || sec.lines.length === 0) {
-        e(`${where}: lines must be a non-empty array.`); return;
-      }
-      sec.lines.forEach((line, li) => {
-        const lw = `${where}.lines[${li}]`;
-        if (!Array.isArray(line.bars) || line.bars.length === 0) {
-          e(`${lw}: bars must be a non-empty array of chord names (or null for silence).`); return;
-        }
-        line.bars.forEach(c => {
-          if (c !== null && !(c in chords)) e(`${lw}: chord "${c}" is not defined in the chords table.`);
-        });
-        if (line.melody != null) {
-          if (!Array.isArray(line.melody)) { e(`${lw}: melody must be an array of [note, beats] pairs.`); return; }
-          let total = 0;
-          line.melody.forEach(pair => {
-            if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[1] !== "number" || pair[1] <= 0)
-              e(`${lw}: melody entries must be [note, beats] with beats > 0.`);
-            else {
-              if (pair[0] !== null && !NOTE_RE.test(pair[0])) e(`${lw}: melody note "${pair[0]}" is invalid (use null for a rest).`);
-              total += pair[1];
-            }
-          });
-          const lineBeats = line.bars.length * BEATS_PER_BAR;
-          if (total > lineBeats + 0.001)
-            e(`${lw}: melody is ${total} beats but the line only spans ${lineBeats}.`);
-        }
-      });
-    });
-  }
-  return errs;
-}
-
-/* =====================================================================
-   Theming
-   ===================================================================== */
-function applyTheme(theme) {
-  const r = document.documentElement.style;
-  const c = (theme && theme.colors) || {};
-  const f = (theme && theme.fonts) || {};
-  const set = (v, val) => { if (val) r.setProperty(v, val); else r.removeProperty(v); };
-  set("--bg", c.bg); set("--bg-glow", c.bgGlow || c.bg);
-  set("--surface", c.surface); set("--primary", c.primary);
-  set("--accent", c.accent); set("--text", c.text); set("--text-dim", c.textDim);
-  set("--display-font", f.display); set("--body-font", f.body);
-  r.setProperty("--display-style", theme && theme.displayItalic === false ? "normal" : "italic");
-}
-
-/* =====================================================================
-   Audio engine
-   ===================================================================== */
-let inst = null;        // current instruments
-let currentSong = null;
-let totalBeats = 0;
-let scheduled = false;
-let playing = false;
-let progressTimer = null;
-const lyricEls = [];
-
-async function buildInstruments(song) {
-  disposeInstruments();
-  const presetName = song.sound.preset;
-  if (presetName === "silent") { inst = { silent: true }; return; }
-  const base = PRESETS[presetName];
-  const o = song.sound.overrides || {};
-  const cfg = JSON.parse(JSON.stringify(base));
-  if (o.reverbDecay) cfg.reverb.decay = o.reverbDecay;
-  if (o.reverbWet != null) cfg.reverb.wet = o.reverbWet;
-  ["padVolume","bassVolume","leadVolume"].forEach((k, i) => {
-    const t = [cfg.pad, cfg.bass, cfg.lead][i];
-    if (typeof o[k] === "number") t.vol = o[k];
-  });
-  if (typeof o.drumVolume === "number") {
-    cfg.drums.kickVol += o.drumVolume; cfg.drums.snareVol += o.drumVolume; cfg.drums.hatVol += o.drumVolume;
-  }
-
-  const reverb = new Tone.Reverb({ decay: cfg.reverb.decay, wet: cfg.reverb.wet }).toDestination();
-  await reverb.ready;
-  const shortVerb = new Tone.Reverb({ decay: 1.4, wet: 0.2 }).toDestination();
-  await shortVerb.ready;
-
-  const padFilter = new Tone.Filter(cfg.pad.filter, "lowpass").connect(reverb);
-  const pads = new Tone.PolySynth(Tone.Synth, {
-    oscillator: cfg.pad.synth.startsWith("fat")
-      ? { type: cfg.pad.synth, count: 3, spread: 24 }
-      : { type: cfg.pad.synth },
-    envelope: { attack: cfg.pad.attack, decay: 0.4, sustain: 0.8, release: cfg.pad.release },
-  }).connect(padFilter);
-  pads.volume.value = cfg.pad.vol;
-
-  const bass = new Tone.MonoSynth({
-    oscillator: { type: cfg.bass.wave },
-    envelope: { attack: 0.02, decay: 0.3, sustain: 0.7, release: 0.6 },
-    filterEnvelope: { attack: 0.01, decay: 0.4, sustain: 0.4, baseFrequency: 120, octaves: 2 },
-  }).toDestination();
-  bass.volume.value = cfg.bass.vol;
-
-  let lead;
-  if (cfg.lead.fm) {
-    lead = new Tone.FMSynth({ harmonicity: 3, modulationIndex: 12,
-      envelope: { attack: 0.01, decay: 0.8, sustain: 0.2, release: 1.2 } }).connect(reverb);
-  } else {
-    lead = new Tone.Synth({
-      oscillator: { type: cfg.lead.wave },
-      envelope: { attack: cfg.lead.attack, decay: cfg.lead.decay || 0.2, sustain: cfg.lead.sustain ?? 0.7, release: 0.5 },
-      portamento: cfg.lead.portamento || 0,
-    }).connect(reverb);
-  }
-  lead.volume.value = cfg.lead.vol;
-
-  const kick = new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 6,
-    envelope: { attack: 0.001, decay: 0.35, sustain: 0 } }).toDestination();
-  kick.volume.value = cfg.drums.kickVol;
-  const snare = new Tone.NoiseSynth({ noise: { type: cfg.drums.snareNoise },
-    envelope: { attack: 0.001, decay: 0.18, sustain: 0 } }).connect(shortVerb);
-  snare.volume.value = cfg.drums.snareVol;
-  const hat = new Tone.NoiseSynth({ noise: { type: "white" },
-    envelope: { attack: 0.001, decay: 0.04, sustain: 0 } })
-    .connect(new Tone.Filter(8000, "highpass").toDestination());
-  hat.volume.value = cfg.drums.hatVol;
-
-  inst = { pads, bass, lead, kick, snare, hat, strum: cfg.pad.strum || 0,
-           nodes: [reverb, shortVerb, padFilter, pads, bass, lead, kick, snare, hat] };
-}
-
-function disposeInstruments() {
-  if (inst && inst.nodes) inst.nodes.forEach(n => { try { n.dispose(); } catch (_) {} });
-  inst = null;
-}
-
-function scheduleSong(song) {
-  const BEAT = 60 / song.meta.bpm;
-  const lyricsDiv = document.getElementById("lyrics");
-  const sectionLabel = document.getElementById("sectionLabel");
-  lyricsDiv.innerHTML = "";
-  lyricEls.length = 0;
-  const drums = { ...DRUM_LIBRARY, ...(song.drumPatterns || {}) };
-  let beat = 0;
-
-  song.sections.forEach(section => {
-    Tone.Transport.schedule(() => { sectionLabel.textContent = section.name; }, beat * BEAT);
-
-    // section marker for instrumental stretches
-    const sectionHasText = section.lines.some(l => l.text);
-    if (!sectionHasText) {
-      const el = document.createElement("div");
-      el.className = "lyric-line instrumental";
-      el.textContent = `· ${section.name} ·`;
-      const start = beat;
-      lyricEls.push({ el, start });
-      Tone.Transport.schedule(() => activateLine(start), start * BEAT);
-      lyricsDiv.appendChild(el);
-    }
-
-    section.lines.forEach(line => {
-      const lineStart = beat;
-      const lineBeats = line.bars.length * BEATS_PER_BAR;
-
-      if (line.text) {
-        const el = document.createElement("div");
-        el.className = "lyric-line";
-        el.textContent = line.text;
-        lyricEls.push({ el, start: lineStart });
-        Tone.Transport.schedule(() => activateLine(lineStart), lineStart * BEAT);
-        lyricsDiv.appendChild(el);
-      }
-
-      line.bars.forEach((chordName, barIdx) => {
-        const t = (lineStart + barIdx * BEATS_PER_BAR) * BEAT;
-        if (chordName && !inst.silent) {
-          const chord = song.chords[chordName];
-          if (chord.pad && chord.pad.length) {
-            Tone.Transport.schedule(time => {
-              if (inst.strum) chord.pad.forEach((n, i) =>
-                inst.pads.triggerAttackRelease(n, BEATS_PER_BAR * BEAT * 0.95, time + i * inst.strum));
-              else inst.pads.triggerAttackRelease(chord.pad, BEATS_PER_BAR * BEAT * 0.95, time);
-            }, t);
-          }
-          if (chord.bass) {
-            Tone.Transport.schedule(time => inst.bass.triggerAttackRelease(chord.bass, 2 * BEAT, time), t);
-            Tone.Transport.schedule(time => inst.bass.triggerAttackRelease(chord.bass, 1.5 * BEAT, time), t + 2 * BEAT);
-          }
-        }
-        if (!inst.silent) scheduleDrumBar(drums[section.drums || "none"], lineStart + barIdx * BEATS_PER_BAR, BEAT);
-      });
-
-      if (line.melody && !inst.silent) {
-        let off = 0;
-        line.melody.forEach(([note, dur]) => {
-          if (note !== null) {
-            const t = (lineStart + off) * BEAT;
-            Tone.Transport.schedule(time => inst.lead.triggerAttackRelease(note, dur * BEAT * 0.92, time), t);
-          }
-          off += dur;
-        });
-      }
-      beat += lineBeats;
-    });
-  });
-
-  totalBeats = beat;
-  Tone.Transport.schedule(() => stopPlayback(true), totalBeats * BEAT + 2);
-}
-
-function scheduleDrumBar(pattern, barStartBeat, BEAT) {
-  if (!pattern) return;
-  const at = b => (barStartBeat + b) * BEAT;
-  (pattern.kick || []).forEach(b =>
-    Tone.Transport.schedule(t => inst.kick.triggerAttackRelease("C1", 0.2, t), at(b)));
-  (pattern.snare || []).forEach(b =>
-    Tone.Transport.schedule(t => inst.snare.triggerAttackRelease(0.2, t), at(b)));
-  (pattern.hat || []).forEach(b => {
-    const vel = pattern.rising ? 0.35 + b * 0.1 : (b % 1 === 0 ? 0.6 : 0.35);
-    Tone.Transport.schedule(t => inst.hat.triggerAttackRelease(0.05, t, vel), at(b));
-  });
-}
-
-function activateLine(start) {
-  lyricEls.forEach(({ el, start: s }) => {
-    el.classList.remove("active");
-    el.classList.toggle("passed", s < start);
-  });
-  const mine = lyricEls.find(x => x.start === start);
-  if (mine) {
-    mine.el.classList.add("active");
-    mine.el.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-  }
-}
-
-/* =====================================================================
-   Transport + UI
-   ===================================================================== */
+const tagButtons = [...document.querySelectorAll(".tag")];
+const app = document.getElementById("app");
 const playBtn = document.getElementById("playBtn");
-const restartBtn = document.getElementById("restartBtn");
-const progress = document.getElementById("progress");
-const timeLabel = document.getElementById("timeLabel");
+const playIcon = document.getElementById("playIcon");
+const statusEl = document.getElementById("status");
+const blendNote = document.getElementById("blendNote");
+const titleEl = document.getElementById("momentTitle");
+const descEl = document.getElementById("momentDesc");
+const timerEl = document.getElementById("timer");
 
-function fmt(sec) {
-  const m = Math.floor(sec / 60), s = Math.floor(sec % 60).toString().padStart(2, "0");
-  return `${m}:${s}`;
+let selected = new Set(["upbeat", "hiphop", "spacious", "medium"]);
+let applied = new Set(selected);
+let pending = false;
+let playing = false;
+let startedAt = 0;
+let pausedElapsed = 0;
+let timerHandle = null;
+let instruments = null;
+let bar = 0;
+let phrase = 0;
+let phraseBars = 4;
+let progression = [0, 4, 5, 3];
+let motif = [0, 2, 4, 2, 5, 4, 2, 1];
+let rootMidi = 48;
+let energy = .58;
+let currentConfig = null;
+
+const conflicts = {
+  dark: ["upbeat"], upbeat: ["dark"], sad: ["peppy"], peppy: ["sad"],
+  slow: ["medium", "fast"], medium: ["slow", "fast"], fast: ["slow", "medium"]
+};
+const worlds = ["synthpop", "hiphop", "medieval", "cyberpunk", "ambient"];
+const tempos = ["slow", "medium", "fast"];
+const scales = {
+  major: [0,2,4,5,7,9,11], minor: [0,2,3,5,7,8,10],
+  tense: [0,1,3,5,6,8,10], medieval: [0,2,3,5,7,9,10]
+};
+const progressions = {
+  bright: [[0,4,5,3],[0,3,4,5],[0,5,3,4],[0,4,3,5]],
+  dark: [[0,5,2,6],[0,3,6,5],[0,6,5,3],[0,2,5,4]],
+  tense: [[0,1,4,3],[0,6,1,4],[0,2,1,6]],
+  sad: [[0,5,3,4],[0,3,6,5],[0,6,3,5]]
+};
+const titleParts = {
+  synthpop: ["Neon", "Glass", "Electric", "Satellite"], hiphop: ["Velvet", "Dusty", "Midnight", "Sidewalk"],
+  medieval: ["Golden", "Fireside", "Ancient", "Moonlit"], cyberpunk: ["Chrome", "Synthetic", "Circuit", "Afterdark"],
+  ambient: ["Weightless", "Distant", "Rainy", "Endless"]
+};
+const titleEnds = {
+  upbeat: ["Horizon", "Parade", "Daydream"], dark: ["Signal", "Shadow", "Undercurrent"],
+  sad: ["Memory", "Farewell", "Photograph"], peppy: ["Spark", "Bounce", "Sunrise"],
+  tense: ["Threshold", "Pulse", "Warning"], liminal: ["Hallway", "Elsewhere", "Interval"]
+};
+const ensembleDescriptions = {
+  synthpop: "soft keys, glowing synth haze, warm bass, and tape noise",
+  hiphop: "dusty drums, deep bass, mellow keys, and vinyl air",
+  medieval: "soft keys, lute, recorder, bells, and a dusty frame-drum beat",
+  cyberpunk: "worn synths, muted drums, warm bass, and night ambience",
+  ambient: "hushed keys, slow drones, distant bells, and room tone"
+};
+
+function choose(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function chance(n) { return Math.random() < n; }
+function activeWorld(tags = applied) { return worlds.find(x => tags.has(x)) || "hiphop"; }
+function scaleFor(tags = applied) {
+  if (tags.has("tense")) return scales.tense;
+  if (tags.has("medieval")) return scales.medieval;
+  return tags.has("dark") || tags.has("sad") || tags.has("liminal") ? scales.minor : scales.major;
 }
-function startProgressLoop(song) {
-  const total = totalBeats * (60 / song.meta.bpm);
-  if (progressTimer) clearInterval(progressTimer);
-  progressTimer = setInterval(() => {
-    const t = Tone.Transport.seconds;
-    progress.style.width = Math.min(100, (t / total) * 100) + "%";
-    timeLabel.textContent = `${fmt(t)} / ${fmt(total)}`;
-  }, 250);
+function degreeMidi(degree, octave = 0, tags = applied) {
+  const scale = scaleFor(tags), index = ((degree % 7) + 7) % 7;
+  return rootMidi + scale[index] + 12 * (Math.floor(degree / 7) + octave);
 }
-function stopPlayback(ended = false) {
-  Tone.Transport.pause();
-  playing = false;
-  playBtn.textContent = ended ? "Play again" : "Resume";
-  if (progressTimer) clearInterval(progressTimer);
-  if (ended) {
-    document.getElementById("sectionLabel").textContent = "fin.";
-    Tone.Transport.position = 0;
-    Tone.Transport.cancel(0);
-    scheduled = false;
+function note(degree, octave = 0) { return Tone.Frequency(degreeMidi(degree, octave), "midi").toNote(); }
+function chordFor(degree) {
+  return [note(degree, 1), note(degree + 2, 1), note(degree + 4, 1), ...(applied.has("spacious") ? [note(degree + 6, 2)] : [])];
+}
+
+function configFromTags(tags) {
+  const world = activeWorld(tags);
+  let bpm = tags.has("slow") ? 68 : tags.has("fast") ? 132 : 100;
+  if (world === "hiphop") bpm -= 8;
+  if (world === "ambient") bpm -= 12;
+  if (world === "cyberpunk") bpm += 8;
+  if (world === "medieval") bpm -= 2;
+  if (tags.has("driving")) bpm += 6;
+  if (tags.has("peppy")) bpm += 8;
+  if (tags.has("tense")) bpm += 5;
+  bpm = Math.max(52, Math.min(142, bpm));
+  return {
+    world, bpm,
+    drums: world !== "ambient" && !tags.has("liminal"),
+    density: tags.has("ambient") ? .25 : tags.has("driving") ? .92 : tags.has("peppy") ? .82 : tags.has("slow") ? .38 : tags.has("fast") ? .8 : .62,
+    wet: tags.has("spacious") || world === "ambient" ? .58 : .32,
+    brightness: tags.has("dark") || tags.has("sad") ? 950 : tags.has("upbeat") || tags.has("peppy") ? 2600 : 1700,
+    swing: world === "hiphop" || world === "medieval" ? .14 : .08
+  };
+}
+
+async function buildAudio() {
+  if (instruments) return;
+  const master = new Tone.Gain(.72).toDestination();
+  const compressor = new Tone.Compressor(-18, 4).connect(master);
+  const reverb = new Tone.Reverb({ decay: 5.5, wet: .38 }).connect(compressor);
+  const delay = new Tone.FeedbackDelay("8n.", .23).connect(reverb);
+  const filter = new Tone.Filter(1800, "lowpass").connect(reverb);
+  const warmFilter = new Tone.Filter(1250, "lowpass").connect(reverb);
+  const chorus = new Tone.Chorus(1.4, 2.8, .35).connect(reverb).start();
+  const pads = new Tone.PolySynth(Tone.Synth, {
+    oscillator: { type: "fatsawtooth", count: 3, spread: 22 },
+    envelope: { attack: .7, decay: .4, sustain: .7, release: 2.5 }
+  }).connect(filter); pads.volume.value = -21;
+  const bass = new Tone.MonoSynth({
+    oscillator: { type: "triangle" }, envelope: { attack: .02, decay: .3, sustain: .6, release: .5 },
+    filterEnvelope: { attack: .01, decay: .3, sustain: .35, baseFrequency: 80, octaves: 2.5 }
+  }).connect(compressor); bass.volume.value = -12;
+  const lead = new Tone.FMSynth({
+    harmonicity: 2.5, modulationIndex: 4,
+    envelope: { attack: .025, decay: .3, sustain: .25, release: .8 }
+  }).connect(delay); lead.volume.value = -15;
+  const pluck = new Tone.Synth({
+    oscillator: { type: "triangle" }, envelope: { attack: .004, decay: .22, sustain: .05, release: .45 }
+  }).connect(reverb); pluck.volume.value = -17;
+  const keys = new Tone.PolySynth(Tone.Synth, {
+    oscillator: { type: "triangle8" }, envelope: { attack: .008, decay: .7, sustain: .18, release: 1.5 }
+  }).connect(warmFilter); keys.volume.value = -60;
+  const dustKeys = new Tone.PolySynth(Tone.AMSynth, {
+    harmonicity: 1.5,
+    oscillator: { type: "sine" },
+    envelope: { attack: .05, decay: .8, sustain: .12, release: 2 },
+    modulation: { type: "triangle" },
+    modulationEnvelope: { attack: .15, decay: .5, sustain: .1, release: 1.5 }
+  }).connect(chorus); dustKeys.volume.value = -60;
+  const sub = new Tone.MonoSynth({
+    oscillator: { type: "sine" }, envelope: { attack: .008, decay: .4, sustain: .82, release: .7 },
+    filterEnvelope: { attack: .01, decay: .25, sustain: .5, baseFrequency: 55, octaves: 1.2 }
+  }).connect(compressor); sub.volume.value = -60;
+  const lute = new Tone.PluckSynth({ attackNoise: 1.4, dampening: 2800, resonance: .91 }).connect(reverb); lute.volume.value = -60;
+  const recorder = new Tone.MonoSynth({
+    oscillator: { type: "sine" }, envelope: { attack: .12, decay: .18, sustain: .72, release: .5 },
+    filter: { Q: 2, type: "lowpass", rolloff: -24 },
+    filterEnvelope: { attack: .05, decay: .2, sustain: .8, release: .5, baseFrequency: 800, octaves: 1.5 }
+  }).connect(reverb); recorder.volume.value = -60;
+  const drone = new Tone.PolySynth(Tone.AMSynth, {
+    harmonicity: .5,
+    oscillator: { type: "sine" },
+    envelope: { attack: 1.5, decay: .4, sustain: .8, release: 4 },
+    modulation: { type: "sine" },
+    modulationEnvelope: { attack: 2, decay: .2, sustain: .4, release: 3 }
+  }).connect(reverb); drone.volume.value = -60;
+  const bell = new Tone.MetalSynth({
+    frequency: 220, harmonicity: 3.1, modulationIndex: 18, resonance: 1600, octaves: 1.2,
+    envelope: { attack: .002, decay: 1.1, release: .4 }
+  }).connect(reverb); bell.volume.value = -60;
+  const sampledLute = new Tone.Sampler({
+    urls: { C4: "C4.mp3" },
+    baseUrl: "https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_guitar_nylon-mp3/",
+    release: 1.2
+  }).connect(reverb); sampledLute.volume.value = -60;
+  const sampledRecorder = new Tone.Sampler({
+    urls: { C5: "C5.mp3" },
+    baseUrl: "https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/recorder-mp3/",
+    release: .7
+  }).connect(reverb); sampledRecorder.volume.value = -60;
+  const sampledBell = new Tone.Sampler({
+    urls: { C5: "C5.mp3" },
+    baseUrl: "https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/tubular_bells-mp3/",
+    release: 1.8
+  }).connect(reverb); sampledBell.volume.value = -60;
+  const frameDrum = new Tone.MembraneSynth({
+    pitchDecay: .08, octaves: 3, oscillator: { type: "sine" },
+    envelope: { attack: .001, decay: .5, sustain: .02, release: .2 }
+  }).connect(reverb); frameDrum.volume.value = -60;
+  const air = new Tone.NoiseSynth({
+    noise: { type: "brown" }, envelope: { attack: 1.8, decay: 2.5, sustain: 0, release: 2 }
+  }).connect(warmFilter); air.volume.value = -60;
+  const roomFilter = new Tone.Filter(720, "lowpass").connect(reverb);
+  const roomTone = new Tone.Noise("brown").connect(roomFilter).start(); roomTone.volume.value = -40;
+  const vinylFilter = new Tone.Filter(3200, "bandpass").connect(compressor);
+  const vinyl = new Tone.Noise("pink").connect(vinylFilter).start(); vinyl.volume.value = -44;
+  const rainFilter = new Tone.Filter(2600, "bandpass").connect(reverb);
+  const rain = new Tone.Noise("pink").connect(rainFilter).start(); rain.volume.value = -60;
+  const kick = new Tone.MembraneSynth({ pitchDecay: .04, octaves: 6, envelope: { attack: .001, decay: .3, sustain: 0 } }).connect(compressor); kick.volume.value = -8;
+  const snare = new Tone.NoiseSynth({ noise: { type: "pink" }, envelope: { attack: .001, decay: .13, sustain: 0 } }).connect(reverb); snare.volume.value = -17;
+  const hatFilter = new Tone.Filter(7500, "highpass").connect(compressor);
+  const hat = new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: .001, decay: .035, sustain: 0 } }).connect(hatFilter); hat.volume.value = -25;
+  instruments = { master, compressor, reverb, delay, filter, warmFilter, chorus, pads, bass, lead, pluck, keys, dustKeys, sub, lute, recorder, drone, bell, sampledLute, sampledRecorder, sampledBell, frameDrum, air, roomTone, vinyl, rain, kick, snare, hat };
+  Tone.Transport.scheduleRepeat(scheduleBar, "1m");
+}
+
+function reshapeInstruments(cfg, time) {
+  const i = instruments;
+  const levels = {
+    synthpop: { pads:-21, bass:-12, lead:-15, pluck:-22, keys:-60, sub:-60, lute:-60, recorder:-60, drone:-60, bell:-60, sampledLute:-60, sampledRecorder:-60, sampledBell:-60, frameDrum:-60, kick:-8, snare:-17, hat:-25, air:-60 },
+    hiphop: { pads:-60, bass:-60, lead:-25, pluck:-60, keys:-20, sub:-7, lute:-60, recorder:-60, drone:-60, bell:-60, sampledLute:-60, sampledRecorder:-60, sampledBell:-60, frameDrum:-60, kick:-5, snare:-13, hat:-22, air:-60 },
+    medieval: { pads:-60, bass:-60, lead:-60, pluck:-60, keys:-60, sub:-60, lute:-14, recorder:-22, drone:-24, bell:-25, sampledLute:-9, sampledRecorder:-16, sampledBell:-20, frameDrum:-8, kick:-60, snare:-60, hat:-60, air:-60 },
+    cyberpunk: { pads:-19, bass:-10, lead:-12, pluck:-17, keys:-60, sub:-18, lute:-60, recorder:-60, drone:-60, bell:-16, sampledLute:-60, sampledRecorder:-60, sampledBell:-60, frameDrum:-60, kick:-5, snare:-12, hat:-21, air:-60 },
+    lofi: { pads:-60, bass:-60, lead:-27, pluck:-22, keys:-14, sub:-15, lute:-60, recorder:-60, drone:-60, bell:-60, sampledLute:-60, sampledRecorder:-60, sampledBell:-60, frameDrum:-60, kick:-11, snare:-18, hat:-28, air:-31 },
+    ambient: { pads:-25, bass:-60, lead:-24, pluck:-60, keys:-60, sub:-60, lute:-60, recorder:-27, drone:-18, bell:-23, sampledLute:-60, sampledRecorder:-60, sampledBell:-60, frameDrum:-60, kick:-60, snare:-60, hat:-60, air:-26 }
+  }[cfg.world];
+  Object.entries(levels).forEach(([name, level]) => i[name].volume.rampTo(level, 1.5));
+  i.reverb.wet.rampTo(cfg.wet, 2);
+  i.filter.frequency.rampTo(cfg.brightness, 2);
+  i.warmFilter.frequency.rampTo(cfg.world === "lofi" ? 900 : cfg.world === "ambient" ? 700 : 1600, 2);
+  const padWave = cfg.world === "ambient" ? "fatsine" : cfg.world === "lofi" ? "triangle" : cfg.world === "medieval" ? "sine" : "fatsawtooth";
+  i.pads.set({ oscillator: { type: padWave } });
+  i.bass.set({ oscillator: { type: cfg.world === "cyberpunk" ? "sawtooth" : cfg.world === "hiphop" ? "sine" : "triangle" } });
+  i.snare.set({ noise: { type: cfg.world === "cyberpunk" ? "white" : cfg.world === "lofi" ? "brown" : "pink" } });
+  Tone.Transport.bpm.rampTo(cfg.bpm, 2);
+  Tone.Transport.swing = cfg.swing;
+  Tone.Transport.swingSubdivision = "8n";
+}
+
+function evolvePhrase(time, force = false) {
+  phrase++;
+  if (pending || force) {
+    applied = new Set(selected);
+    pending = false;
+    tagButtons.forEach(b => b.classList.remove("pending"));
+    blendNote.textContent = "Changes blend in at the next musical phrase";
+    statusEl.textContent = "Your new direction is playing.";
+  } else {
+    statusEl.textContent = choose(["The motif is gently evolving.", "A new phrase is unfolding.", "The harmony remembers, then wanders."]);
   }
-}
-async function startFresh(song) {
-  Tone.Transport.stop();
-  Tone.Transport.cancel(0);
-  Tone.Transport.position = 0;
-  Tone.Transport.bpm.value = song.meta.bpm;
-  scheduleSong(song);
-  scheduled = true;
-}
-
-playBtn.addEventListener("click", async () => {
-  if (!currentSong) return;
-  if (playing) { stopPlayback(false); return; }
-  await Tone.start();
-  if (!inst) await buildInstruments(currentSong);
-  if (!scheduled) await startFresh(currentSong);
-  Tone.Transport.start();
-  playing = true;
-  playBtn.textContent = "Pause";
-  startProgressLoop(currentSong);
-});
-restartBtn.addEventListener("click", async () => {
-  if (!currentSong) return;
-  await Tone.start();
-  if (!inst) await buildInstruments(currentSong);
-  await startFresh(currentSong);
-  Tone.Transport.start();
-  playing = true;
-  playBtn.textContent = "Pause";
-  startProgressLoop(currentSong);
-});
-
-/* =====================================================================
-   Ingestion + library
-   ===================================================================== */
-const library = []; // {name, song} for this session only
-const dropzone = document.getElementById("dropzone");
-const fileInput = document.getElementById("fileInput");
-const errorBox = document.getElementById("errorBox");
-
-function showErrors(fileName, errs) {
-  errorBox.innerHTML = `<strong>Couldn't load ${escapeHtml(fileName)}:</strong><ul>` +
-    errs.slice(0, 8).map(x => `<li>${escapeHtml(x)}</li>`).join("") +
-    (errs.length > 8 ? `<li>…and ${errs.length - 8} more.</li>` : "") + `</ul>`;
-  errorBox.classList.add("show");
-}
-function clearErrors() { errorBox.classList.remove("show"); errorBox.innerHTML = ""; }
-function escapeHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
-
-function loadSong(song, idx) {
-  if (playing) stopPlayback(false);
-  Tone.Transport.stop(); Tone.Transport.cancel(0); Tone.Transport.position = 0;
-  disposeInstruments();
-  scheduled = false; playing = false;
-  currentSong = song;
-
-  applyTheme(song.theme);
-  document.getElementById("songTitle").textContent = song.meta.title;
-  const metaBits = [song.meta.artist, song.meta.key, `${song.meta.bpm} bpm`].filter(Boolean);
-  document.getElementById("songMeta").textContent = metaBits.join(" · ");
-  document.getElementById("sectionLabel").textContent = "Press play";
-  document.getElementById("lyrics").innerHTML = "";
-  document.getElementById("footerInfo").innerHTML = buildFooter(song);
-  progress.style.width = "0%";
-  timeLabel.textContent = "0:00 / 0:00";
-  playBtn.textContent = "Play";
-  document.getElementById("player").classList.add("show");
-  renderLibrary(idx);
+  currentConfig = configFromTags(applied);
+  reshapeInstruments(currentConfig, time);
+  const family = applied.has("tense") ? "tense" : applied.has("sad") ? "sad" : applied.has("dark") || applied.has("liminal") ? "dark" : "bright";
+  if (chance(.48) || force) progression = choose(progressions[family]).slice();
+  if (chance(.28)) progression.reverse();
+  if (chance(.42)) {
+    const idx = Math.floor(Math.random() * motif.length);
+    motif[idx] = Math.max(-2, Math.min(8, motif[idx] + choose([-2, -1, 1, 2])));
+  }
+  if (chance(.18)) motif = motif.slice(2).concat(motif.slice(0, 2));
+  energy = Math.max(.28, Math.min(.96, energy + (Math.random() - .46) * .2));
+  updateMoment();
 }
 
-function buildFooter(song) {
-  const secs = song.sections.map(s => escapeHtml(s.name)).join(" → ");
-  const desc = song.meta.description ? `<br>${escapeHtml(song.meta.description)}` : "";
-  return `<strong>${escapeHtml(song.sound.preset)}</strong> preset · ${secs}${desc}`;
+function scheduleBar(time) {
+  if (!instruments) return;
+  if (bar % phraseBars === 0) evolvePhrase(time);
+  const cfg = currentConfig || configFromTags(applied);
+  const beat = 60 / Tone.Transport.bpm.value;
+  const step = beat / 2;
+  const chordDegree = progression[bar % progression.length];
+  const nextChord = progression[(bar + 1) % progression.length];
+  const duration = applied.has("ambient") ? beat * 7.4 : beat * 3.75;
+  scheduleWorldHarmony(time, beat, duration, chordDegree, nextChord, cfg);
+  scheduleRhythm(time, beat, cfg);
+  scheduleMelody(time, step, chordDegree, cfg);
+  bar++;
 }
 
-function renderLibrary(currentIdx) {
-  const lib = document.getElementById("library");
-  lib.innerHTML = "";
-  library.forEach((entry, i) => {
-    const b = document.createElement("button");
-    b.className = "lib-chip" + (i === currentIdx ? " current" : "");
-    b.textContent = entry.song.meta.title;
-    b.addEventListener("click", () => loadSong(entry.song, i));
-    lib.appendChild(b);
+function scheduleWorldHarmony(time, beat, duration, chordDegree, nextChord, cfg) {
+  const i = instruments;
+  if (cfg.world === "medieval") {
+    if (bar % 2 === 0) i.drone.triggerAttackRelease([note(0, 0), note(4, 0)], beat * 7.6, time, .45);
+    const luteVoice = i.sampledLute.loaded ? i.sampledLute : i.lute;
+    const bellVoice = i.sampledBell.loaded ? i.sampledBell : i.bell;
+    const lutePattern = [0, 2, 4, 2, 5, 4, 2, 0];
+    lutePattern.forEach((offset, ix) => {
+      if (ix % 2 === 0 || chance(cfg.density)) {
+        const luteNote = note(chordDegree + offset, ix > 4 ? 2 : 1);
+        if (luteVoice === i.sampledLute) luteVoice.triggerAttackRelease(luteNote, beat * .8, time + ix * beat / 2, .5);
+        else luteVoice.triggerAttack(luteNote, time + ix * beat / 2);
+      }
+    });
+    if (bar % 4 === 0) {
+      if (bellVoice === i.sampledBell) bellVoice.triggerAttackRelease(note(chordDegree + 7, 2), beat * 2, time, .25);
+      else bellVoice.triggerAttackRelease("8n", time, .22);
+    }
+    return;
+  }
+  if (cfg.world === "hiphop") {
+    i.sub.triggerAttackRelease(note(chordDegree, -1), beat * 1.7, time, .8);
+    i.sub.triggerAttackRelease(note(chance(.35) ? nextChord : chordDegree, -1), beat * .65, time + beat * 2.65, .58);
+    if (bar % 2 === 0 || chance(.45)) i.keys.triggerAttackRelease(chordFor(chordDegree).slice(0, 3), beat * 1.35, time + beat * .12, .35);
+    return;
+  }
+  if (cfg.world === "lofi") {
+    i.keys.triggerAttackRelease(chordFor(chordDegree).slice(0, 3), beat * 3.4, time + beat * .08, .48);
+    i.sub.triggerAttackRelease(note(chordDegree, -1), beat * 1.4, time, .45);
+    if (chance(.32)) i.air.triggerAttackRelease(beat * 2.5, time + beat, .2);
+    return;
+  }
+  if (cfg.world === "ambient") {
+    i.drone.triggerAttackRelease(chordFor(chordDegree), beat * 7.5, time, .3);
+    i.pads.triggerAttackRelease(chordFor(chordDegree), beat * 7.2, time + beat * .2, .25);
+    if (chance(.36)) i.bell.triggerAttackRelease("2n", time + beat * choose([1, 2.5, 3]), .12);
+    i.air.triggerAttackRelease(beat * 3.2, time, .12);
+    return;
+  }
+  i.pads.triggerAttackRelease(chordFor(chordDegree), duration, time, .38 + energy * .2);
+  i.bass.triggerAttackRelease(note(chordDegree, 0), beat * 1.55, time, .65);
+  if (chance(.72)) i.bass.triggerAttackRelease(note(chance(.25) ? nextChord : chordDegree, 0), beat * .8, time + beat * 2, .48);
+}
+
+function scheduleRhythm(time, beat, cfg) {
+  if (cfg.world === "medieval") {
+    [0, 2.5].forEach((b, ix) => instruments.frameDrum.triggerAttackRelease(ix ? "G1" : "C1", beat * .3, time + b * beat, ix ? .42 : .72));
+    if (applied.has("driving") || applied.has("fast")) [1, 3, 3.5].forEach(b => instruments.frameDrum.triggerAttackRelease("G1", beat * .18, time + b * beat, .3));
+    return;
+  }
+  if (!cfg.drums) {
+    if (chance(.34)) instruments.pluck.triggerAttackRelease(note(progression[bar % progression.length] + 4, 2), beat * .4, time + beat * 2);
+    return;
+  }
+  const hip = cfg.world === "hiphop" || cfg.world === "lofi";
+  const drive = applied.has("driving") || cfg.world === "cyberpunk";
+  [0, drive ? 1 : 2, drive ? 2 : 2.75, ...(energy > .74 ? [3.5] : [])].forEach((b, ix) => {
+    if (ix === 0 || chance(cfg.density)) instruments.kick.triggerAttackRelease("C1", .18, time + b * beat, .65 + energy * .25);
   });
-  const add = document.createElement("button");
-  add.className = "lib-chip add";
-  add.textContent = "+ add song";
-  add.addEventListener("click", () => fileInput.click());
-  lib.appendChild(add);
-  lib.classList.toggle("show", library.length > 0);
-  dropzone.style.display = library.length > 0 ? "none" : "block";
-}
-
-async function ingestFiles(fileList) {
-  clearErrors();
-  for (const file of fileList) {
-    let data;
-    try { data = JSON.parse(await file.text()); }
-    catch (_) { showErrors(file.name, ["File is not valid JSON."]); continue; }
-    const errs = validateSong(data);
-    if (errs.length) { showErrors(file.name, errs); continue; }
-    library.push({ name: file.name, song: data });
-    loadSong(data, library.length - 1);
+  (hip ? [1,3] : [1,3]).forEach(b => instruments.snare.triggerAttackRelease(.12, time + b * beat, .42 + energy * .2));
+  const hats = drive ? 8 : hip ? 4 : energy > .6 ? 8 : 4;
+  for (let h = 0; h < hats; h++) {
+    if (chance(cfg.density + .08)) instruments.hat.triggerAttackRelease(.035, time + h * (beat * 4 / hats), h % 2 ? .25 : .45);
   }
 }
 
-dropzone.addEventListener("click", () => fileInput.click());
-dropzone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
-fileInput.addEventListener("change", () => { ingestFiles(fileInput.files); fileInput.value = ""; });
-["dragover", "dragenter"].forEach(ev => document.body.addEventListener(ev, e => {
-  e.preventDefault(); dropzone.classList.add("dragover");
-}));
-["dragleave", "drop"].forEach(ev => document.body.addEventListener(ev, e => {
-  e.preventDefault(); dropzone.classList.remove("dragover");
-}));
-document.body.addEventListener("drop", e => {
-  if (e.dataTransfer && e.dataTransfer.files.length) ingestFiles(e.dataTransfer.files);
+function scheduleMelody(time, step, chordDegree, cfg) {
+  const sparse = cfg.world === "ambient" || applied.has("slow") || applied.has("liminal");
+  motif.forEach((degree, ix) => {
+    if (sparse && !chance(.42)) return;
+    if (!sparse && !chance(cfg.density)) return;
+    const shifted = degree + (ix % 4 === 0 ? chordDegree : 0) + (chance(.12) ? choose([-2,2,7]) : 0);
+    const at = time + ix * step;
+    const dur = step * (applied.has("spacious") ? 1.6 : .82);
+    const voice = cfg.world === "medieval" ? (instruments.sampledRecorder.loaded ? instruments.sampledRecorder : instruments.recorder) : cfg.world === "lofi" && ix % 2 ? instruments.pluck : instruments.lead;
+    voice.triggerAttackRelease(note(shifted, 2), dur, at, .28 + energy * .28);
+  });
+}
+
+function updateMoment() {
+  const world = activeWorld(applied);
+  const feeling = ["upbeat","dark","sad","peppy","tense","liminal"].find(x => applied.has(x)) || "open";
+  const motion = ["dramatic","spacious","driving"].filter(x => applied.has(x));
+  const tempo = tempos.find(x => applied.has(x)) || "medium";
+  titleEl.textContent = `${choose(titleParts[world])} ${choose(titleEnds[feeling] || ["Horizon", "Passage", "Bloom"])}`;
+  const adjectives = [feeling, ...motion, tempo].slice(0,2).join(" and ");
+  descEl.textContent = `A${/^[aeiou]/.test(adjectives) ? "n" : ""} ${adjectives} piece with ${ensembleDescriptions[world]}`;
+  document.documentElement.style.setProperty("--coral", applied.has("dark") ? "#df7fa8" : applied.has("peppy") ? "#ffb36d" : "#ff987f");
+}
+
+function setTag(tag) {
+  const next = new Set(selected);
+  if (worlds.includes(tag)) worlds.forEach(x => next.delete(x));
+  if (tempos.includes(tag)) tempos.forEach(x => next.delete(x));
+  if (next.has(tag) && !worlds.includes(tag)) next.delete(tag);
+  else {
+    next.add(tag);
+    (conflicts[tag] || []).forEach(x => next.delete(x));
+  }
+  if (!worlds.some(x => next.has(x))) next.add("synthpop");
+  if (!tempos.some(x => next.has(x))) next.add("medium");
+  selected = next;
+  pending = playing;
+  renderTags();
+  if (playing) {
+    blendNote.textContent = "Your changes are waiting for the next musical phrase";
+    statusEl.textContent = "Blending your new direction…";
+  } else {
+    applied = new Set(selected);
+    updateMoment();
+  }
+}
+
+function renderTags() {
+  tagButtons.forEach(b => {
+    const isSelected = selected.has(b.dataset.tag);
+    b.classList.toggle("active", isSelected);
+    b.classList.toggle("pending", pending && isSelected !== applied.has(b.dataset.tag));
+    b.setAttribute("aria-pressed", isSelected);
+  });
+}
+tagButtons.forEach(b => b.addEventListener("click", () => setTag(b.dataset.tag)));
+
+async function togglePlay() {
+  if (!playing) {
+    statusEl.textContent = "Waking up the instruments…";
+    Tone.start().catch(() => {});
+    await buildAudio();
+    if (Tone.Transport.state === "stopped") {
+      currentConfig = configFromTags(applied);
+      evolvePhrase(Tone.now(), true);
+      Tone.Transport.start("+0.08");
+    } else Tone.Transport.start();
+    playing = true;
+    startedAt = performance.now();
+    timerHandle = setInterval(updateTimer, 250);
+    statusEl.textContent = "The music is making its first move.";
+  } else {
+    Tone.Transport.pause();
+    playing = false;
+    pausedElapsed += performance.now() - startedAt;
+    clearInterval(timerHandle);
+    statusEl.textContent = "Paused. Your world is still here.";
+  }
+  app.classList.toggle("playing", playing);
+  playIcon.classList.toggle("paused", !playing);
+  playBtn.setAttribute("aria-label", playing ? "Pause music" : "Play music");
+}
+playBtn.addEventListener("click", togglePlay);
+
+document.getElementById("skipBtn").addEventListener("click", async () => {
+  if (!playing) await togglePlay();
+  progression = choose(progressions[applied.has("dark") || applied.has("liminal") ? "dark" : "bright"]).slice();
+  motif = motif.map(x => chance(.45) ? Math.max(-2, Math.min(8, x + choose([-1,1,2]))) : x);
+  evolvePhrase(Tone.now(), true);
+  statusEl.textContent = "A fresh phrase is arriving.";
 });
+document.getElementById("surpriseBtn").addEventListener("click", () => {
+  const feelings = choose([["upbeat"],["dark"],["sad"],["peppy"],["tense"],["liminal"]]);
+  const motion = choose([["spacious"],["dramatic"],["driving"],["spacious","dramatic"]]);
+  selected = new Set([...feelings, choose(worlds), ...motion, choose(tempos)]);
+  pending = playing; renderTags();
+  if (!playing) { applied = new Set(selected); updateMoment(); }
+  else statusEl.textContent = "A surprise is gathering…";
+});
+
+function updateTimer() {
+  const elapsed = pausedElapsed + (playing ? performance.now() - startedAt : 0);
+  const seconds = Math.floor(elapsed / 1000), h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
+  timerEl.textContent = `${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+}
+
+const canvas = document.getElementById("visualizer");
+const ctx = canvas.getContext("2d");
+const particles = Array.from({length: 90}, (_, i) => ({
+  a: Math.random() * Math.PI * 2, r: .14 + Math.random() * .38, speed: (.00008 + Math.random() * .00016) * (i % 2 ? 1 : -1),
+  size: .6 + Math.random() * 2.3, lane: i % 7, hue: choose([18, 285, 195, 330]), pulse: Math.random() * 6
+}));
+function draw(now) {
+  const rect = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio, 2);
+  if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) { canvas.width = rect.width * dpr; canvas.height = rect.height * dpr; }
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,rect.width,rect.height);
+  const cx = rect.width/2, cy = rect.height/2, activeBoost = playing ? 1 : .25;
+  ctx.globalCompositeOperation = "lighter";
+  for (let lane=0; lane<7; lane++) {
+    ctx.beginPath(); ctx.strokeStyle = `rgba(${lane<3?"255,145,133":lane<5?"190,120,255":"100,218,240"},${.08 + lane*.008})`;
+    ctx.lineWidth = .7; ctx.ellipse(cx,cy,rect.width*(.12+lane*.045),rect.height*(.12+lane*.045),lane*.12,0,Math.PI*2); ctx.stroke();
+  }
+  particles.forEach((p, ix) => {
+    p.a += p.speed * (playing ? 8 + energy*8 : .7);
+    const wobble = Math.sin(now*.0005 + p.pulse) * 9;
+    const rx = rect.width * (p.r + p.lane*.007), ry = rect.height * (p.r*.64 + p.lane*.005);
+    const x = cx + Math.cos(p.a) * rx + Math.sin(p.a*2) * wobble;
+    const y = cy + Math.sin(p.a) * ry + Math.cos(p.a*3) * wobble*.35;
+    const radius = p.size * (1 + Math.sin(now*.002+p.pulse)*.22) * (1 + activeBoost*.18);
+    ctx.beginPath(); ctx.fillStyle = `hsla(${p.hue},90%,72%,${.3 + activeBoost*.45})`;
+    ctx.shadowColor = `hsla(${p.hue},100%,68%,.8)`; ctx.shadowBlur = 7 + activeBoost*8; ctx.arc(x,y,radius,0,Math.PI*2); ctx.fill();
+    if (ix % 11 === 0) { ctx.beginPath(); ctx.strokeStyle = `hsla(${p.hue},85%,70%,.16)`; ctx.lineWidth=.7; ctx.arc(cx,cy,Math.hypot(x-cx,y-cy),p.a-.3,p.a+.3); ctx.stroke(); }
+  });
+  ctx.shadowBlur = 0; ctx.globalCompositeOperation = "source-over"; requestAnimationFrame(draw);
+}
+renderTags(); updateMoment(); requestAnimationFrame(draw);
 </script>
 </body>
 </html>
